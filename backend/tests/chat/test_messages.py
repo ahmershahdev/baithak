@@ -202,6 +202,19 @@ class TestEditingAndDeleting:
 
         assert (edited.status_code, deleted.status_code) == (403, 403)
 
+    def test_an_edit_that_loses_the_race_to_a_delete_brings_no_text_back(
+        self, api: APIClient, general: Channel
+    ) -> None:
+        send(api, general, "Oops")
+        stale = Message.objects.get(channel=general, seq=1)
+        messages.delete(Message.objects.get(channel=general, seq=1))
+
+        with pytest.raises(messages.Gone):
+            messages.edit(stale, "Back")
+        with pytest.raises(messages.Gone):
+            messages.react(stale, User.objects.get(username="owner"), "x", on=True)
+        assert Message.objects.get(channel=general, seq=1).body == ""
+
     def test_an_admin_deleting_someone_elses_message_is_audited(
         self, api: APIClient, workspace: Workspace, general: Channel
     ) -> None:

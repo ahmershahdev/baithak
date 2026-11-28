@@ -12,6 +12,7 @@ from apps.accounts.models import Device, User
 from apps.chat import presence
 from apps.chat.access import readable_channels
 from apps.chat.events import channel_group, user_group, workspace_group
+from apps.core import limits
 from apps.core.presence import typing_due
 from apps.core.roles import Role
 from apps.workspaces import sso
@@ -21,6 +22,7 @@ from apps.workspaces.models import Member
 NOT_SIGNED_IN = 4401
 NOT_A_MEMBER = 4404
 SSO_NEEDED = 4403
+TOO_MANY = 4429
 
 
 # How long join and leave announcements gather before they go out together.
@@ -99,6 +101,7 @@ class WorkspaceConsumer(AsyncJsonWebsocketConsumer):
     person: dict[str, Any]
     typing_sent: dict[tuple[int, int | None], float]
     sso_exempt: bool
+    frames: list[float]
 
     async def connect(self) -> None:
         user = self.scope.get("user")
@@ -127,8 +130,12 @@ class WorkspaceConsumer(AsyncJsonWebsocketConsumer):
         if readable.held_back:
             await self.close(code=SSO_NEEDED)
             return
+        if not await presence.may_open(self.user_id, self.channel_name):
+            await self.close(code=TOO_MANY)
+            return
         self.workspace_id = readable.workspace_id
         self.sso_exempt = readable.sso_exempt
+        self.frames = []
         await self.accept()
         await self.channel_layer.group_add(user_group(self.user_id), self.channel_name)
         await self.channel_layer.group_add(workspace_group(self.workspace_id), self.channel_name)
@@ -147,8 +154,25 @@ class WorkspaceConsumer(AsyncJsonWebsocketConsumer):
         await self.channel_layer.group_discard(
             workspace_group(self.workspace_id), self.channel_name
         )
+        await presence.closed(self.user_id, self.channel_name)
         if await presence.disconnect(self.workspace_id, self.user_id, self.channel_name):
             await self._announce(online=False)
+
+    async def receive(
+        self, text_data: str | None = None, bytes_data: bytes | None = None, **kwargs: Any
+    ) -> None:
+        if text_data is None or len(text_data) > limits.MAX_FRAME_CHARS:
+            return
+        allowed, self.frames = limits.within(
+            self.frames,
+            time.monotonic(),
+            limit=limits.FRAMES_PER_WINDOW,
+            window=limits.FRAME_WINDOW_SECONDS,
+        )
+        if not allowed:
+            await self.close(code=TOO_MANY)
+            return
+        await super().receive(text_data=text_data)
 
     async def receive_json(self, content: Any, **kwargs: Any) -> None:
         # The client sends little: pings, which also keep the person online, and typing notices.
@@ -157,6 +181,7 @@ class WorkspaceConsumer(AsyncJsonWebsocketConsumer):
             return
         if content.get("type") == "ping":
             await presence.refresh(self.workspace_id, self.user_id, self.channel_name)
+            await presence.keep_open(self.user_id, self.channel_name)
             await self.send_json({"type": "pong"})
         elif content.get("type") == "typing":
             await self._typing(content.get("channel"), content.get("thread"))

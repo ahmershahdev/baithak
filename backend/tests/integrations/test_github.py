@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -92,6 +93,7 @@ def pull_opened(repo: str = "Team/App") -> dict[str, Any]:
             "number": 12,
             "title": "Fix uploads",
             "html_url": "https://github.com/team/app/pull/12",
+            "updated_at": datetime.now(UTC).isoformat(),
         },
     }
 

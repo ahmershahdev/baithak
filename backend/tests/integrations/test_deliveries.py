@@ -1,7 +1,7 @@
 import hashlib
 import hmac
 import json
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest import mock
 
@@ -21,15 +21,17 @@ from tests.integrations.conftest import WEBHOOKS
 
 pytestmark = pytest.mark.django_db
 
-PULL = {
+PULL_REQUEST: dict[str, Any] = {
+    "number": 12,
+    "title": "Fix uploads",
+    "html_url": "https://github.com/team/app/pull/12",
+    "updated_at": datetime.now(UTC).isoformat(),
+}
+PULL: dict[str, Any] = {
     "action": "opened",
     "sender": {"login": "amna"},
     "repository": {"full_name": "team/app"},
-    "pull_request": {
-        "number": 12,
-        "title": "Fix uploads",
-        "html_url": "https://github.com/team/app/pull/12",
-    },
+    "pull_request": PULL_REQUEST,
 }
 
 
@@ -80,6 +82,25 @@ class TestTheLog:
             ("push", "ignored", "Not an event that is posted."),
             ("pull_request", "failed", "Not JSON."),
         ]
+
+    def test_a_captured_delivery_sent_again_is_not_posted_twice(
+        self, github: dict[str, Any]
+    ) -> None:
+        deliver(github, PULL)
+        deliver(github, PULL)
+
+        assert Message.objects.filter(kind="integration").count() == 1
+        assert logged()[-1] == ("pull_request", "ignored", "Already received.")
+
+    def test_an_old_delivery_is_not_posted(self, github: dict[str, Any]) -> None:
+        old = {
+            **PULL,
+            "pull_request": {**PULL_REQUEST, "updated_at": "2026-01-01T00:00:00Z"},
+        }
+
+        deliver(github, old)
+
+        assert logged() == [("pull_request", "ignored", "Too old to post.")]
 
     def test_unsigned_calls_are_not_logged(self, github: dict[str, Any]) -> None:
         assert deliver(github, PULL, key="guess").status_code == 401

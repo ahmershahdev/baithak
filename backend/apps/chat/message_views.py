@@ -205,7 +205,10 @@ class _EditDeleteView(APIView):
         serializer = BodySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if serializer.validated_data["body"] != message.body:
-            messages.edit(message, serializer.validated_data["body"])
+            try:
+                messages.edit(message, serializer.validated_data["body"])
+            except messages.Gone as gone:
+                raise Http404 from gone
         return Response(MessageSerializer(message).data)
 
     def _delete(self, request: Request, slug: str, channel_id: int, **kwargs: int) -> Response:
@@ -217,6 +220,13 @@ class _EditDeleteView(APIView):
         )
         if not allowed:
             raise PermissionDenied("You can only delete your own messages.")
+        try:
+            self._delete_audited(access, user, message)
+        except messages.Gone as gone:
+            raise Http404 from gone
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def _delete_audited(self, access: ChannelAccess, user: User, message: Message) -> None:
         with transaction.atomic():
             messages.delete(message)
             # Removing someone else's words is moderation, so it is audited; authors deleting
@@ -230,7 +240,6 @@ class _EditDeleteView(APIView):
                         "reply": message.thread_seq,
                     }
                 audit.record(access.member.workspace, user, "message.delete", message, where)
-        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class MessageDetailView(_EditDeleteView):
@@ -386,6 +395,8 @@ def _react(
         raise PermissionDenied("Join the channel to react, and only to messages still there.")
     try:
         messages.react(message, user, emoji, on=on)
+    except messages.Gone as gone:
+        raise Http404 from gone
     except messages.TooManyReactions as error:
         raise serializers.ValidationError(
             {"emoji": [f"A message can have up to {MAX_DISTINCT} different reactions."]}

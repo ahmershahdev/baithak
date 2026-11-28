@@ -242,6 +242,22 @@ class TestContact:
         assert "Can we self-host?" in str(sent.body)
         assert ContactMessage.objects.get().sent_at is not None
 
+    def test_one_address_can_only_fill_the_inbox_so_far(self, api: APIClient) -> None:
+        for number in range(5):
+            response = api.post(
+                "/api/v1/contact/",
+                {
+                    "name": "Chanda",
+                    "email": "chanda@example.com",
+                    "message": f"Hello there {number}",
+                },
+                format="json",
+                REMOTE_ADDR=f"10.0.0.{number}",
+            )
+            assert response.status_code == 202
+
+        assert ContactMessage.objects.count() == 3
+
     def test_too_short_messages_are_refused(self, api: APIClient) -> None:
         response = api.post(
             "/api/v1/contact/",

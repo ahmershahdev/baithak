@@ -13,10 +13,11 @@ from django.test import Client
 from apps.accounts import devices
 from apps.accounts.models import User
 from apps.chat import messages, presence
-from apps.chat.consumers import NOT_A_MEMBER, NOT_SIGNED_IN
+from apps.chat.consumers import NOT_A_MEMBER, NOT_SIGNED_IN, TOO_MANY
 from apps.chat.models import Channel, ChannelMember
 from apps.chat.reads import mark_read
 from apps.chat.services import create_default_channel
+from apps.core import limits
 from apps.core.channels import ChannelKind
 from apps.core.roles import Role
 from apps.workspaces.models import Member, Workspace
@@ -167,6 +168,59 @@ class TestConnecting:
         await socket.send_json_to({"type": "message", "body": "sneaky"})
 
         assert await quiet(socket)
+
+
+class TestLimits:
+    async def test_oversized_frames_are_dropped(
+        self, owner: User, workspace: Workspace, sockets: list[WebsocketCommunicator]
+    ) -> None:
+        socket = await open_socket(owner, sockets)
+        await receive(socket)
+
+        await socket.send_to(text_data='{"type": "ping", "pad": "' + "x" * 5000 + '"}')
+
+        assert await quiet(socket)
+
+    async def test_a_flood_of_frames_closes_the_socket(
+        self, owner: User, workspace: Workspace, sockets: list[WebsocketCommunicator]
+    ) -> None:
+        socket = await open_socket(owner, sockets)
+        await receive(socket)
+
+        for _ in range(limits.FRAMES_PER_WINDOW + 1):
+            await socket.send_json_to({"type": "nothing"})
+
+        while (output := await socket.receive_output())["type"] != "websocket.close":
+            pass
+        assert output["code"] == TOO_MANY
+
+    async def test_one_person_can_only_open_so_many_sockets(
+        self, owner: User, workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("apps.chat.presence.SOCKETS_PER_PERSON", 2)
+        first, ok1, _ = await connect(owner)
+        second, ok2, _ = await connect(owner)
+        _third, ok3, code = await connect(owner)
+
+        assert (ok1, ok2, ok3, code) == (True, True, False, TOO_MANY)
+        await first.disconnect()
+        fourth, ok4, _ = await connect(owner)
+        assert ok4
+        await second.disconnect()
+        await fourth.disconnect()
+
+    async def test_reconnecting_in_a_tight_loop_is_refused(
+        self, owner: User, workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("apps.chat.presence.CONNECTS_PER_MINUTE", 2)
+        for _ in range(2):
+            socket, ok, _ = await connect(owner)
+            assert ok
+            await socket.disconnect()
+
+        _, ok, code = await connect(owner)
+
+        assert (ok, code) == (False, TOO_MANY)
 
 
 class TestThroughTheRealApp:

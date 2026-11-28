@@ -7,6 +7,7 @@ Signatures follow GitHub's docs ("Validating webhook deliveries"): X-Hub-Signatu
 import hashlib
 import hmac
 import re
+from datetime import datetime
 from typing import Any
 
 _REPO = re.compile(r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")
@@ -76,3 +77,15 @@ def describe(event: str, payload: Any) -> str | None:
     if not isinstance(number, int):
         return None
     return f"{who} {verb} {noun} #{number} in {repo}: {title}\n{url}"
+
+
+def event_time(event: str, payload: Any) -> datetime | None:
+    """When the pull request or issue in a delivery last changed, from its updated_at."""
+    if event not in _EVENTS:
+        return None
+    value = _text(payload, _EVENTS[event][0], "updated_at")
+    try:
+        when = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return when if when.tzinfo is not None else None
