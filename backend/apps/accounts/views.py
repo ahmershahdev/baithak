@@ -554,6 +554,8 @@ class ContactView(AnonymousAPIView):
         serializer = ContactSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        if not guards.contact_allowed(data["email"]):
+            return Response(thanks, status=status.HTTP_202_ACCEPTED)
         with transaction.atomic():
             message = ContactMessage.objects.create(
                 name=data["name"], email=data["email"].lower(), message=data["message"]

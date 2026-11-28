@@ -1,9 +1,13 @@
+import hashlib
 import json
 import secrets
+from datetime import timedelta
 from typing import cast
 
+from django.core.cache import cache
 from django.db import transaction
 from django.http import Http404
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -16,7 +20,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.accounts.serializers import DetailSerializer
 from apps.chat.access import channel_access
-from apps.core import github, webhooks
+from apps.core import github, limits, webhooks
 from apps.core.channels import CONVERSATIONS, ChannelKind
 from apps.core.roles import Role, is_admin
 from apps.integrations import deliveries, tasks
@@ -135,6 +139,16 @@ class DeliveryListView(APIView):
 QUEUED = {"detail": "Queued."}
 
 
+def _seen_key(webhook: Webhook, body: bytes) -> str:
+    return f"github-seen:{webhook.pk}:{hashlib.sha256(body).hexdigest()}"
+
+
+def _first_time(webhook: Webhook, body: bytes) -> bool:
+    """GitHub signs the body but not the delivery id, so a captured delivery could be sent again
+    under a new id; the same signed body is only posted once (cache.add is atomic)."""
+    return bool(cache.add(_seen_key(webhook, body), 1, timeout=limits.WEBHOOK_SEEN_DAYS * 86400))
+
+
 class GitHubDeliveryView(APIView):
     """Called by GitHub, not a person: no session (so no CSRF); the signature is the proof."""
 
@@ -179,12 +193,22 @@ class GitHubDeliveryView(APIView):
             deliveries.finished(webhook, event, "failed", "Not JSON.", external_id)
             return Response({"detail": "Not JSON."}, status=status.HTTP_400_BAD_REQUEST)
         text = github.describe(event, payload)
+        when = github.event_time(event, payload)
         if github.repository(payload) != webhook.repo:
             reason = "Another repository."
-        elif text is None:
+        elif text is None or when is None:
             reason = "Not an event that is posted."
+        elif when < timezone.now() - timedelta(days=limits.WEBHOOK_MAX_AGE_DAYS):
+            reason = "Too old to post."
+        elif not _first_time(webhook, body):
+            reason = "Already received."
         else:
-            tasks.queue(webhook, event, text, external_id)
+            try:
+                tasks.queue(webhook, event, text, external_id)
+            except Exception:
+                # Not queued, so GitHub's retry of this body must still get through.
+                cache.delete(_seen_key(webhook, body))
+                raise
             return Response(QUEUED, status=status.HTTP_202_ACCEPTED)
         deliveries.finished(webhook, event, "ignored", reason, external_id)
         return Response({"detail": f"Ignored: {reason}"}, status=status.HTTP_202_ACCEPTED)

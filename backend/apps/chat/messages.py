@@ -17,6 +17,17 @@ def _lock(channel: Channel) -> Channel:
     return Channel.objects.select_for_update().get(pk=channel.pk)
 
 
+class Gone(Exception):
+    """The message was deleted while this change waited for the channel lock."""
+
+
+def _still_there(message: Message) -> None:
+    # Checked under the channel lock, which delete() also takes: the caller's copy was read
+    # before it, so without this an edit could write text back into a deleted message.
+    if Message.objects.filter(pk=message.pk, deleted_at__isnull=False).exists():
+        raise Gone
+
+
 def post(
     channel: Channel,
     author: User | None,
@@ -119,6 +130,7 @@ def post(
 def edit(message: Message, body: str) -> Message:
     with transaction.atomic():
         locked = _lock(message.channel)
+        _still_there(message)
         locked.last_event += 1
         locked.save(update_fields=["last_event"])
         message.body = body
@@ -137,6 +149,7 @@ def delete(message: Message) -> Message:
     """The row stays so threads and counts hold; only the text goes."""
     with transaction.atomic():
         locked = _lock(message.channel)
+        _still_there(message)
         locked.last_event += 1
         locked.save(update_fields=["last_event"])
         message.body = ""
@@ -187,6 +200,7 @@ def react(message: Message, user: User, emoji: str, *, on: bool) -> Message:
     reaches open sockets and catch-up like an edit."""
     with transaction.atomic():
         locked = _lock(message.channel)
+        _still_there(message)
         mine = Reaction.objects.filter(message=message, user=user, emoji=emoji)
         if on:
             if mine.exists():

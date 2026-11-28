@@ -127,3 +127,17 @@ def test_describe_skips_these(event: str, payload: Any) -> None:
 def test_repository_is_lowercased_and_empty_when_missing() -> None:
     assert repository({"repository": {"full_name": "Team/App"}}) == "team/app"
     assert repository({}) == ""
+
+
+def test_event_time_reads_updated_at_with_its_zone() -> None:
+    from datetime import UTC, datetime
+
+    from apps.core.github import event_time
+
+    assert event_time("pull_request", pull("opened", updated_at="2026-11-29T10:00:00Z")) == (
+        datetime(2026, 11, 29, 10, tzinfo=UTC)
+    )
+    assert event_time("pull_request", pull("opened", updated_at="2026-11-29T10:00:00")) is None
+    assert event_time("pull_request", pull("opened", updated_at="yesterday")) is None
+    assert event_time("pull_request", pull("opened")) is None
+    assert event_time("push", {}) is None
