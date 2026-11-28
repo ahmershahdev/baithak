@@ -4,11 +4,13 @@ own identity provider can use it too (docs/architecture.md, Signing in with Goog
 
 import base64
 import hashlib
+import http.client
 import json
 import secrets
+import socket
+import ssl
 import time
 import urllib.parse
-import urllib.request
 from dataclasses import dataclass
 from typing import Any
 
@@ -19,6 +21,8 @@ from joserfc import jwt
 from joserfc.errors import JoseError
 from joserfc.jwk import KeySet
 
+from apps.core.addresses import is_public
+
 # How long the person has at the provider before the round trip is refused.
 PENDING_SECONDS = 10 * 60
 KEYS_SECONDS = 60 * 60
@@ -26,6 +30,7 @@ HTTP_TIMEOUT = 10
 # Clock difference allowed when checking the token's times.
 LEEWAY_SECONDS = 60
 ALGORITHMS = ["RS256", "ES256"]
+MAX_RESPONSE_BYTES = 1 << 20
 
 
 class Refused(Exception):
@@ -42,6 +47,9 @@ class Provider:
     exchange_url: str
     jwks_url: str
     scopes: str = "openid email profile"
+    # Where the provider sends the person back; Google's is under oidc/, a workspace's under sso/.
+    callback_path: str = ""
+    prompt: str = ""
 
 
 def google() -> Provider | None:
@@ -56,11 +64,13 @@ def google() -> Provider | None:
         authorize_url="https://accounts.google.com/o/oauth2/v2/auth",
         exchange_url="https://oauth2.googleapis.com/token",
         jwks_url="https://www.googleapis.com/oauth2/v3/certs",
+        callback_path="/api/v1/auth/oidc/google/callback/",
+        prompt="select_account",
     )
 
 
 def redirect_uri(provider: Provider) -> str:
-    return f"{settings.FRONTEND_URL}/api/v1/auth/oidc/{provider.key}/callback/"
+    return f"{settings.FRONTEND_URL}{provider.callback_path}"
 
 
 def _b64url(data: bytes) -> str:
@@ -88,20 +98,51 @@ def start(request: HttpRequest, provider: Provider, next_path: str) -> str:
         "nonce": nonce,
         "code_challenge": _b64url(hashlib.sha256(verifier.encode()).digest()),
         "code_challenge_method": "S256",
-        "prompt": "select_account",
     }
+    if provider.prompt:
+        query["prompt"] = provider.prompt
     return f"{provider.authorize_url}?{urllib.parse.urlencode(query)}"
 
 
+class _PublicOnly(http.client.HTTPSConnection):
+    """Connects to the address it checked, so a name that resolves to a public address first and
+    a private one a moment later (DNS rebinding) can't reach inside the network."""
+
+    def connect(self) -> None:
+        found = [
+            info[4][0] for info in socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM)
+        ]
+        if not found or not all(is_public(str(address)) for address in found):
+            raise OSError("The provider's address is not a public one.")
+        raw = socket.create_connection((str(found[0]), self.port), self.timeout)
+        context = ssl.create_default_context()
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        self.sock = context.wrap_socket(raw, server_hostname=self.host)
+
+
 def _fetch_json(url: str, form: dict[str, str] | None = None) -> Any:
-    data = urllib.parse.urlencode(form).encode() if form is not None else None
-    # Only the provider's own fixed https addresses are ever fetched here.
-    request = urllib.request.Request(url, data=data, headers={"Accept": "application/json"})  # noqa: S310
+    """GET, or POST a form, to an https address on the public internet; redirects aren't
+    followed. Workspace owners choose these addresses, so nothing else is reachable."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname:
+        raise Refused("Only https addresses are fetched.")
+    target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+    headers = {"Accept": "application/json"}
+    body = None
+    if form is not None:
+        body = urllib.parse.urlencode(form)
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    connection = _PublicOnly(parts.hostname, parts.port or 443, timeout=HTTP_TIMEOUT)
     try:
-        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:  # noqa: S310  # nosec B310
-            return json.loads(response.read())
-    except (OSError, ValueError) as error:
+        connection.request("GET" if body is None else "POST", target, body=body, headers=headers)
+        raw = connection.getresponse().read(MAX_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_RESPONSE_BYTES:
+            raise ValueError("response too large")
+        return json.loads(raw)
+    except (OSError, ValueError, http.client.HTTPException) as error:
         raise Refused(f"Could not reach the provider: {error}") from error
+    finally:
+        connection.close()
 
 
 def _keys(provider: Provider, *, fresh: bool = False) -> KeySet:

@@ -78,6 +78,15 @@ progress, with its last two items on hold.
   OIDC code flow with PKCE, state and nonce; ID tokens checked with `joserfc` (new dependency,
   1.8.0). Accounts link by Google's stable id; a verified address links, an unverified account
   with that address is taken over, otherwise a new account. Skips two-step, not lockout.
+- **Company sign-in**: an owner connects the workspace's own OpenID Connect provider (Okta,
+  Entra ID, Keycloak) by issuer, client id and secret, and can require it for everyone but
+  owners. The provider's email never links or takes over an account: new people confirm it with
+  an emailed code, existing accounts link while signed in. Owner-chosen addresses are fetched
+  only over https from public IPs. SAML left out on purpose (architecture.md, Decisions).
+- **Abuse limits**: 20 open sockets and 30 connections a minute per person, 30 frames per 10
+  seconds per socket and 4 KB frames (4429 past them); 3 contact messages a day per address;
+  GitHub deliveries posted once per signed body and refused after 7 days. Fixed a race where an
+  edit waiting on the channel lock could write text back into a message deleted meanwhile.
 - **Docs refresh**: README with the logo, badges and a table of documents; CONTRIBUTING rewritten
   with a code of conduct section; new `CODE_OF_CONDUCT.md`; SECURITY.md with supported versions,
   response times and scope; stale lines fixed in design, architecture, roadmap and this file.
@@ -90,13 +99,9 @@ Before the tests and the deploy, one pull request each, in this order (decided 2
 2. Privacy page rewrite, and breadcrumbs on the privacy and contact pages (done above).
 3. File safety (done above). Message text at rest is still to come: InnoDB tablespace
    encryption, set up with the database (see architecture.md, Encryption at rest).
-4. Sign-in: two-step sign-in, signed-in devices and Continue with Google are done (above).
-   Left: company SSO per workspace over OIDC (an owner connects Okta, Entra ID or Keycloak by
-   issuer URL, client id and secret, and can require it, with a way back in for the owner),
-   reusing `apps/accounts/oidc.py`; then SAML (likely `python3-saml`, which needs `xmlsec`).
-   **Next session starts here, with company SSO.**
-5. Abuse hardening: limits on socket connection floods, contact spam per email address, a
-   replay window on webhooks, a review of race conditions.
+4. Sign-in: two-step sign-in, signed-in devices, Continue with Google and company sign-in are
+   done (above). SAML is not planned; see architecture.md, Decisions.
+5. Abuse hardening (done above).
 6. A security review against current OWASP guidance, written up in `docs/`.
 
 Offered and not yet decided: rebuild uploaded images (re-encode, so hidden payloads can't

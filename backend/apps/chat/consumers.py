@@ -13,11 +13,14 @@ from apps.chat import presence
 from apps.chat.access import readable_channels
 from apps.chat.events import channel_group, user_group, workspace_group
 from apps.core.presence import typing_due
+from apps.core.roles import Role
+from apps.workspaces import sso
 from apps.workspaces.models import Member
 
 # Close codes in the 4000 range are free for applications (RFC 6455, 7.4.2).
 NOT_SIGNED_IN = 4401
 NOT_A_MEMBER = 4404
+SSO_NEEDED = 4403
 
 
 # How long join and leave announcements gather before they go out together.
@@ -74,6 +77,9 @@ class Readable:
     workspace_id: int
     channels: set[int]
     joined: set[int]
+    held_back: bool = False
+    # Owners, and sessions that used company sign-in, stay open when it becomes required.
+    sso_exempt: bool = True
 
 
 class WorkspaceConsumer(AsyncJsonWebsocketConsumer):
@@ -92,6 +98,7 @@ class WorkspaceConsumer(AsyncJsonWebsocketConsumer):
     joined: set[int]
     person: dict[str, Any]
     typing_sent: dict[tuple[int, int | None], float]
+    sso_exempt: bool
 
     async def connect(self) -> None:
         user = self.scope.get("user")
@@ -117,7 +124,11 @@ class WorkspaceConsumer(AsyncJsonWebsocketConsumer):
         if readable is None:
             await self.close(code=NOT_A_MEMBER)
             return
+        if readable.held_back:
+            await self.close(code=SSO_NEEDED)
+            return
         self.workspace_id = readable.workspace_id
+        self.sso_exempt = readable.sso_exempt
         await self.accept()
         await self.channel_layer.group_add(user_group(self.user_id), self.channel_name)
         await self.channel_layer.group_add(workspace_group(self.workspace_id), self.channel_name)
@@ -182,12 +193,16 @@ class WorkspaceConsumer(AsyncJsonWebsocketConsumer):
     @database_sync_to_async
     def _readable(self) -> Readable | None:
         member = (
-            Member.objects.select_related("workspace")
+            Member.objects.select_related("workspace", "workspace__sso")
             .filter(workspace__slug=self.slug, user_id=self.user_id)
             .first()
         )
         if member is None:
             return None
+        session = self.scope.get("session")
+        proven = session.get(sso.SESSION_KEY, []) if session is not None else []
+        if sso.holds_back(member, proven):
+            return Readable(member.workspace_id, set(), set(), held_back=True)
         rows = list(readable_channels(member).only("pk", "archived_at"))
         return Readable(
             workspace_id=member.workspace_id,
@@ -197,6 +212,7 @@ class WorkspaceConsumer(AsyncJsonWebsocketConsumer):
                 for channel in rows
                 if getattr(channel, "is_member", False) and channel.archived_at is None
             },
+            sso_exempt=member.role == Role.OWNER.value or member.workspace_id in proven,
         )
 
     async def _subscribe(self, readable: Readable) -> None:
@@ -271,4 +287,11 @@ class WorkspaceConsumer(AsyncJsonWebsocketConsumer):
         if readable is None:
             await self.close(code=NOT_A_MEMBER)
             return
+        if readable.held_back:
+            await self.close(code=SSO_NEEDED)
+            return
         await self._subscribe(readable)
+
+    async def chat_sso(self, event: dict[str, Any]) -> None:
+        if not self.sso_exempt:
+            await self.close(code=SSO_NEEDED)

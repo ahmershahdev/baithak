@@ -69,3 +69,8 @@ def access_changed(user_id: int) -> None:
     """The person joined, left or was added to or removed from something: their open sockets
     work out again which channels they may hear."""
     transaction.on_commit(lambda: _send(user_group(user_id), {"type": "chat.access"}))
+
+
+def sso_required(workspace_id: int) -> None:
+    """The workspace now requires company sign-in: sockets that have not used it close."""
+    transaction.on_commit(lambda: _send(workspace_group(workspace_id), {"type": "chat.sso"}))

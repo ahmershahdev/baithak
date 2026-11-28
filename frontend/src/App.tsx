@@ -6,6 +6,7 @@ import { useWorkspaces } from "./api/workspaces";
 import { useMe } from "./auth";
 import { lastWorkspace } from "./lastWorkspace";
 import { ErrorMessage } from "./components/ui";
+import { CompanySignIn, SsoConfirm } from "./pages/CompanySignIn";
 import { Contact } from "./pages/Contact";
 import { Privacy } from "./pages/Privacy";
 import { ForgotPassword } from "./pages/ForgotPassword";
@@ -122,6 +123,8 @@ export function App() {
           </SignedOutOnly>
         }
       />
+      <Route path="/sso" element={<CompanySignIn />} />
+      <Route path="/sso/confirm" element={<SsoConfirm />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/verify-email" element={<VerifyEmail />} />

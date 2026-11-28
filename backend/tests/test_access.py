@@ -34,6 +34,14 @@ ENDPOINTS: list[tuple[str, str, str, dict[str, Any] | None]] = [
     ("workspaces:member", "patch", MEMBER, {"role": "guest"}),
     ("workspaces:member", "delete", MEMBER, None),
     ("workspaces:audit", "get", "/api/v1/workspaces/{slug}/audit/", None),
+    ("workspaces:sso", "get", "/api/v1/workspaces/{slug}/sso/", None),
+    (
+        "workspaces:sso",
+        "put",
+        "/api/v1/workspaces/{slug}/sso/",
+        {"issuer": "https://idp.example.com", "client_id": "x", "client_secret": "y"},
+    ),
+    ("workspaces:sso", "delete", "/api/v1/workspaces/{slug}/sso/", None),
     ("workspaces:invitations", "get", "/api/v1/workspaces/{slug}/invitations/", None),
     (
         "workspaces:invitations",
