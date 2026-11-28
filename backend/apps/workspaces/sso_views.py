@@ -1,3 +1,4 @@
+import logging
 from typing import Any, cast
 
 from django.conf import settings
@@ -29,8 +30,13 @@ from apps.workspaces.invitations import mask_email
 from apps.workspaces.models import Member, SingleSignOn, SsoSignUp, Workspace
 from apps.workspaces.tasks import send_sso_code
 
+logger = logging.getLogger(__name__)
+
 SIGN_UP_KEY = "sso_sign_up"
-NOT_REACHED = "Could not use that provider: {problem}"
+NOT_REACHED = (
+    "Could not read the provider's settings at that address. Check the issuer address: it "
+    "must serve /.well-known/openid-configuration over https and name itself as the issuer."
+)
 WRONG_CODE = "That code is wrong or has expired. Sign in through your company again for a new one."
 ACCOUNT_EXISTS = "An account with this email exists. Sign in to it first."
 
@@ -112,10 +118,8 @@ class SsoSettingsView(APIView):
             try:
                 endpoints = sso.discover(data["issuer"])
             except oidc.Refused as problem:
-                return Response(
-                    {"detail": NOT_REACHED.format(problem=problem)},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+                logger.info("Company sign-in discovery failed for %s: %s", workspace.slug, problem)
+                return Response({"detail": NOT_REACHED}, status=status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
             config = existing or SingleSignOn(workspace=workspace)
             before = _audited(config) if existing else dict.fromkeys(_audited(config))

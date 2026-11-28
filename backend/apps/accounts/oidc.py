@@ -115,7 +115,9 @@ class _PublicOnly(http.client.HTTPSConnection):
         if not found or not all(is_public(str(address)) for address in found):
             raise OSError("The provider's address is not a public one.")
         raw = socket.create_connection((str(found[0]), self.port), self.timeout)
-        self.sock = ssl.create_default_context().wrap_socket(raw, server_hostname=self.host)
+        context = ssl.create_default_context()
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        self.sock = context.wrap_socket(raw, server_hostname=self.host)
 
 
 def _fetch_json(url: str, form: dict[str, str] | None = None) -> Any:

@@ -176,7 +176,9 @@ class TestSettings:
         self, api: APIClient, owner: User, connected: Workspace
     ) -> None:
         api.force_authenticate(owner)
-        assert api.delete("/api/v1/workspaces/acme/sso/").status_code == 204
+        response = api.delete("/api/v1/workspaces/acme/sso/")
+
+        assert response.status_code == 204
         assert not SingleSignOn.objects.exists()
         assert AuditEvent.objects.for_workspace(connected).filter(action="sso.disconnect").exists()
         assert api.get(f"{AUTH}sso/acme/start/").status_code == 404
