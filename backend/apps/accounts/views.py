@@ -241,6 +241,7 @@ class SignInTwoStepView(AnonymousAPIView):
         request.session.pop(PENDING_UNTIL, None)
         lockout.record_success(user)
         login(request._request, user, backend="django.contrib.auth.backends.ModelBackend")
+        request.session[two_step.PASSED_KEY] = True
         if used == two_step.Used.RECOVERY:
             tasks.send_two_step_email.delay(user.pk, "recovery")
         return Response(UserSerializer(user).data)

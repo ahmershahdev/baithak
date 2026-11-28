@@ -87,13 +87,19 @@ progress, with its last two items on hold.
   seconds per socket and 4 KB frames (4429 past them); 3 contact messages a day per address;
   GitHub deliveries posted once per signed body and refused after 7 days. Fixed a race where an
   edit waiting on the channel lock could write text back into a message deleted meanwhile.
+- **Security review** ([security-review.md](security-review.md)): every OWASP Top 10:2025
+  category checked, with a table of races and how each is kept safe. `/admin/` now has no
+  password form of its own: it sends people to the app's sign-in and lets in only staff whose
+  session passed a two-step code. Deploy items listed there: `frame-ancestors` from the proxy,
+  `NUM_PROXIES`, private networks for MySQL, Redis and ClamAV, error alerts, image digests.
 - **Docs refresh**: README with the logo, badges and a table of documents; CONTRIBUTING rewritten
   with a code of conduct section; new `CODE_OF_CONDUCT.md`; SECURITY.md with supported versions,
   response times and scope; stale lines fixed in design, architecture, roadmap and this file.
 
 ## Next
 
-Before the tests and the deploy, one pull request each, in this order (decided 2026-11-23):
+Before the tests and the deploy, one pull request each, in this order (decided 2026-11-23).
+All six are done:
 
 1. Channel redesign (done above).
 2. Privacy page rewrite, and breadcrumbs on the privacy and contact pages (done above).
@@ -102,7 +108,8 @@ Before the tests and the deploy, one pull request each, in this order (decided 2
 4. Sign-in: two-step sign-in, signed-in devices, Continue with Google and company sign-in are
    done (above). SAML is not planned; see architecture.md, Decisions.
 5. Abuse hardening (done above).
-6. A security review against current OWASP guidance, written up in `docs/`.
+6. Security review against the OWASP Top 10:2025 ([security-review.md](security-review.md)).
+   It also closed the Django admin's own password form (staff need a two-step session).
 
 Offered and not yet decided: rebuild uploaded images (re-encode, so hidden payloads can't
 survive), serve downloads from a separate domain (with the deploy), and InnoDB tablespace

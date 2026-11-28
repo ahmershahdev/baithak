@@ -14,6 +14,9 @@ from apps.accounts.models import RecoveryCode, TwoStep, User
 from apps.core import totp
 from apps.files import crypto
 
+# Set in the session when sign-in passed a code; the Django admin lets only those sessions in.
+PASSED_KEY = "two_step_passed"
+
 
 class Used(StrEnum):
     APP = "app"

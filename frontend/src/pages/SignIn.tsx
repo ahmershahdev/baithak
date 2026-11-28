@@ -133,7 +133,10 @@ export function SignIn() {
 
   function finish(user: User) {
     setMe(user);
-    void navigate(takeNext());
+    const path = takeNext();
+    // The Django admin is served by the backend, not this app.
+    if (path.startsWith("/admin/")) window.location.assign(path);
+    else void navigate(path);
   }
 
   const signIn = useMutation({

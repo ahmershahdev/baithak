@@ -158,6 +158,7 @@ npm run screenshots
 | [docs/status.md](docs/status.md) | Where the project stands, updated every session |
 | [docs/architecture.md](docs/architecture.md) | Parts, data model, real-time design and every decision |
 | [docs/design.md](docs/design.md) | Logo, colors, themes, type and motion |
+| [docs/security-review.md](docs/security-review.md) | The pre-launch review against the OWASP Top 10:2025, and what it fixed |
 | [AGENTS.md](AGENTS.md) | Code rules for contributors and coding agents |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to propose and send a change |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | How we treat each other |
