@@ -29,7 +29,8 @@ def test_round_trip(size: int) -> None:
     blob = sealed(data)
 
     assert opened(blob) == data
-    assert data[:64] not in blob or size == 0
+    # A short run of plain bytes can turn up in random ciphertext by chance; 64 bytes can't.
+    assert data[:64] not in blob or size < 64
 
 
 def test_the_same_file_encrypts_differently_each_time() -> None:

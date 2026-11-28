@@ -83,6 +83,10 @@ progress, with its last two items on hold.
   owners. The provider's email never links or takes over an account: new people confirm it with
   an emailed code, existing accounts link while signed in. Owner-chosen addresses are fetched
   only over https from public IPs. SAML left out on purpose (architecture.md, Decisions).
+- **Abuse limits**: 20 open sockets and 30 connections a minute per person, 30 frames per 10
+  seconds per socket and 4 KB frames (4429 past them); 3 contact messages a day per address;
+  GitHub deliveries posted once per signed body and refused after 7 days. Fixed a race where an
+  edit waiting on the channel lock could write text back into a message deleted meanwhile.
 - **Docs refresh**: README with the logo, badges and a table of documents; CONTRIBUTING rewritten
   with a code of conduct section; new `CODE_OF_CONDUCT.md`; SECURITY.md with supported versions,
   response times and scope; stale lines fixed in design, architecture, roadmap and this file.
@@ -97,8 +101,7 @@ Before the tests and the deploy, one pull request each, in this order (decided 2
    encryption, set up with the database (see architecture.md, Encryption at rest).
 4. Sign-in: two-step sign-in, signed-in devices, Continue with Google and company sign-in are
    done (above). SAML is not planned; see architecture.md, Decisions.
-5. Abuse hardening: limits on socket connection floods, contact spam per email address, a
-   replay window on webhooks, a review of race conditions.
+5. Abuse hardening (done above).
 6. A security review against current OWASP guidance, written up in `docs/`.
 
 Offered and not yet decided: rebuild uploaded images (re-encode, so hidden payloads can't

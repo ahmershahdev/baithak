@@ -461,6 +461,35 @@ one takes it off, and the list fetched after a reconnect replaces the count. An 
 reported read while the tab is visible and scrolled to the bottom. The "New" line is placed
 when the channel opens and stays there while the marker moves past it.
 
+## Abuse limits
+
+The numbers live in `apps/core/limits.py`, next to the DRF throttles in settings (`auth`,
+`post`, `contact`, `hooks` and the rest), which limit per IP or per person and request.
+
+- **Sockets.** A person may have 20 sockets open across all workspaces and tabs and open 30 a
+  minute; past either the socket is closed with 4429 before it is accepted (the web app backs off
+  and tries again). Open sockets are a Redis sorted set per person, scored by when they lapse
+  like presence, so a crashed server can't leave them counted; an entry is added and then
+  counted, so two sockets opening at once can't both slip under. A socket may send 30 frames in
+  10 seconds (the web app sends a ping every 25 s and a typing notice at most every few seconds)
+  and closes with 4429 past that; frames over 4096 characters are dropped unread.
+- **Contact form.** Besides 5 an hour per IP, one sending address gets 3 messages a day. More
+  get the usual thank-you and are not stored or mailed, so a sender spread over many IPs can't
+  fill the inbox and learns nothing.
+- **GitHub replays.** GitHub signs the body but not the `X-GitHub-Delivery` header, so a
+  captured delivery could be sent again under a new id. A signed body is posted once: its SHA-256
+  is kept per webhook for 8 days (`cache.add`, atomic) and repeats are logged as "Already
+  received". Deliveries whose pull request or issue `updated_at` is more than 7 days old are
+  refused ("Too old to post"), so nothing older than the memory can come back. If queueing fails
+  the mark is dropped, so GitHub's own retry still gets through. Incoming webhooks have no
+  signature: the secret URL is the proof and the 30-a-minute limit applies.
+
+Races reviewed: message edits, deletes and reactions take the channel lock and then check the
+message is still there (`messages._still_there`), since the view read it before the lock and an
+edit could otherwise write text back into a deleted message. Sequence numbers, membership and
+role changes, invitations, lockout counts, reset and two-step codes, issue numbers, file scans
+and slugs were already serialised by a row lock or a unique index.
+
 ## Two-step sign-in
 
 Codes are TOTP (RFC 6238; `apps/core/totp.py`, checked against the RFC's test vectors): SHA-1,
