@@ -218,9 +218,12 @@ export function SignIn() {
             required
             errors={errors.fields.password}
           />
-          <TextLink to="/forgot-password" className="self-end text-sm">
-            Forgot your password?
-          </TextLink>
+          <div className="flex flex-wrap justify-between gap-2 text-sm">
+            <TextLink to={next ? `/sso?next=${encodeURIComponent(next)}` : "/sso"}>
+              Sign in through your company
+            </TextLink>
+            <TextLink to="/forgot-password">Forgot your password?</TextLink>
+          </div>
         </div>
         <Honeypot />
         <CaptchaBox

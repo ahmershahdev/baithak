@@ -8,6 +8,7 @@ import { PageHeader, Panel } from "../../components/workspace";
 import { textField } from "../../forms";
 import { isAdmin } from "../../roles";
 import { IntegrationSettings } from "./IntegrationSettings";
+import { SsoSettings } from "./SsoSettings";
 import type { WorkspaceContext } from "./Shell";
 
 export function Settings() {
@@ -64,6 +65,7 @@ export function Settings() {
           </Button>
         </form>
       </Panel>
+      {workspace.role === "owner" && <SsoSettings slug={workspace.slug} />}
       <IntegrationSettings slug={workspace.slug} />
     </div>
   );

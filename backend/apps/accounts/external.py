@@ -1,5 +1,5 @@
 """Which Baithak account a provider's sign-in belongs to: linked before, the same verified
-email, or a new account."""
+email, or a new account. A workspace's own provider is trusted less (company_account)."""
 
 import secrets
 from typing import Any
@@ -17,6 +17,10 @@ class NotAllowed(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
+
+
+class ConfirmEmail(Exception):
+    """A first company sign-in by someone new: the address must be proven by email first."""
 
 
 def _free_handle(email: str) -> str:
@@ -46,10 +50,56 @@ def account_for(provider: str, claims: dict[str, Any]) -> User:
         except IntegrityError:
             # A second sign-in with the same account linked it first; use that link.
             user = ExternalIdentity.objects.get(provider=provider, subject=subject).user
+    return _usable(user)
+
+
+def _usable(user: User) -> User:
     if not user.is_active:
         raise NotAllowed("inactive")
     if lockout.blocked(user):
         raise NotAllowed("locked")
+    return user
+
+
+def company_account(provider: str, claims: dict[str, Any], signed_in: User | None) -> User:
+    """The person a workspace's provider signs in. Its owner runs that provider and could claim
+    any address, so its email never links to or takes over an account: someone already signed in
+    here links it, and anyone new proves the address by email first (ConfirmEmail)."""
+    subject = str(claims["sub"])
+    linked = (
+        ExternalIdentity.objects.select_related("user")
+        .filter(provider=provider, subject=subject)
+        .first()
+    )
+    if linked:
+        return _usable(linked.user)
+    if signed_in is not None:
+        email = str(claims.get("email", "")).strip().lower() or signed_in.email
+        try:
+            with transaction.atomic():
+                ExternalIdentity.objects.create(
+                    user=signed_in, provider=provider, subject=subject, email=email
+                )
+        except IntegrityError:
+            return _usable(ExternalIdentity.objects.get(provider=provider, subject=subject).user)
+        return _usable(signed_in)
+    email = str(claims.get("email", "")).strip().lower()
+    if not email:
+        raise NotAllowed("no_email")
+    if User.objects.filter(email=email).exists():
+        raise NotAllowed("link")
+    raise ConfirmEmail
+
+
+def create_confirmed(provider: str, subject: str, email: str, name: str) -> User:
+    """The new account, once the emailed code proved the address."""
+    if User.objects.filter(email=email).exists():
+        raise NotAllowed("link")
+    with transaction.atomic():
+        if ExternalIdentity.objects.filter(provider=provider, subject=subject).exists():
+            raise NotAllowed("link")
+        user = _create(email, name)
+        ExternalIdentity.objects.create(user=user, provider=provider, subject=subject, email=email)
     return user
 
 

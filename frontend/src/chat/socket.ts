@@ -17,7 +17,7 @@ export type ServerEvent =
 export type Status = "connecting" | "open" | "reconnecting" | "closed";
 
 // The server closes with these on purpose; reconnecting would only be refused again.
-const FINAL_CODES = new Set([4401, 4404]);
+const FINAL_CODES = new Set([4401, 4403, 4404]);
 const PING_EVERY = 25_000;
 
 /** Delay before reconnect attempt n (0-based): 1 s doubling to 30 s, with up to 30% jitter so

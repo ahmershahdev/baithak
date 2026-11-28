@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.workspaces import invitations, views
+from apps.workspaces import invitations, sso_views, views
 
 app_name = "workspaces"
 
@@ -14,6 +14,7 @@ urlpatterns = [
         name="member",
     ),
     path("<slug:slug>/audit/", views.AuditLogView.as_view(), name="audit"),
+    path("<slug:slug>/sso/", sso_views.SsoSettingsView.as_view(), name="sso"),
     path(
         "<slug:slug>/invitations/",
         invitations.InvitationListView.as_view(),

@@ -535,6 +535,42 @@ their email, and can't turn on two-step sign-in until they set a password (throu
 password), since it only guards password sign-in. The button shows only when
 `GOOGLE_CLIENT_ID` is set (`config/` lists `providers`).
 
+## Company sign-in
+
+A workspace owner can connect the company's own OpenID Connect provider (Okta, Entra ID,
+Keycloak) under Settings: issuer address, client id and secret (`PUT .../workspaces/{slug}/sso/`,
+owners only, audited with the secret left out). Baithak reads the provider's discovery document,
+which must name the same issuer (OIDC Discovery 1.0, 4.3), and keeps its authorize, token and
+keys addresses; all three must be https. The secret is sealed like two-step keys and never sent
+back. The redirect address to register is `/api/v1/auth/sso/{slug}/callback/`. The flow is the
+one Google uses (`apps/accounts/oidc.py`): state, nonce, PKCE, the ID token checked by `joserfc`
+against the configured issuer and client id.
+
+The owner picks these addresses, so every fetch goes through `oidc._fetch_json`, which only
+talks https to public addresses (`apps/core/addresses.is_public`: no loopback, private,
+link-local, shared or multicast ranges, IPv4-mapped forms included), connects to the address it
+checked so DNS rebinding can't swap it, follows no redirects and reads at most 1 MB.
+
+Who signs in (`apps/accounts/external.company_account`): the owner of a workspace runs its
+provider and could claim any email address, so that address never links to or takes over a
+Baithak account. An identity is linked by provider key (`sso:<workspace id>:<issuer hash>`, so a
+new issuer starts fresh) and `sub`. Without a link, someone already signed in links their own
+account by going through the flow. Someone new gets a 6-digit code at the address the provider
+gave (10 minutes, three tries, one use, HMAC-stored on an `sso_sign_up` row, made in the worker)
+and the account is made only once they enter it; if an account with that address already
+exists, they are told to sign in to it first and link it. A first company sign-in joins the
+workspace as a member, with a `member.add` audit row marked `via: sso`. Like Google, it skips
+Baithak's two-step code but not lockout or a deactivated account.
+
+The owner can require it. Each session keeps the ids of workspaces it signed in to through
+their provider (`sso_workspaces`). `SsoRequiredMiddleware` answers every
+`/api/v1/workspaces/{slug}/...` call with 403 and `sso_required: true` to a member who hasn't,
+and the web app shows a "Sign in through your company" page; the socket refuses to open with
+4403, and turning the requirement on closes open sockets that haven't used it. Owners are never
+held back (`apps/core/sso.must_use_provider`), so a broken provider can always be fixed or
+disconnected. The workspace list stays open, so people can still reach their other workspaces.
+SAML is not supported; providers that only speak SAML can usually bridge to OIDC.
+
 ## Decisions
 
 | Decision | Why |
@@ -598,6 +634,9 @@ password), since it only guards password sign-in. The button shows only when
 | Messages are not audited, except an admin deleting someone else's | Content keeps its own trail (`edited_at`, `deleted_at`); moderation is a change to the workspace and is audited |
 | `post` throttle, 120 sends per minute per person | Stops a stuck client or a script flooding a channel; reading history is never limited |
 | `joserfc` for ID tokens, the OIDC flow written out | Checking a signed token (keys, algorithms, claims) is where hand-written code goes wrong, so a maintained library does it; it needs only `cryptography`. The redirects are a few HTTP calls, written out and tested against a fake Google |
+| Company sign-in over OpenID Connect only, no SAML | Okta, Entra ID, Keycloak, Google Workspace, OneLogin and JumpCloud all speak OIDC; SAML needs `xmlsec` (a C library) and XML signature checking, the riskiest code in single sign-on, for little reach left |
+| A workspace's provider never links or takes over by email | Its owner controls what it asserts; email is proven by a code, existing accounts link only while signed in |
+| Fetches to owner-chosen addresses go only to public IPs, pinned | Stops the issuer field being used to reach MySQL, Redis or cloud metadata (SSRF) |
 | TOTP written out in `apps/core`, not a library | About 40 lines over `hmac` and `base64`, tested against the RFC's vectors, and the maintainer can explain every line |
 | `uqr` to draw the setup QR code | No dependencies; returns the cells, which React draws as one SVG path, so no generated HTML enters the page. Always black on white with a 4-cell quiet zone, since scanners need it, even in dark mode |
 | Lockout ladder on the account, shared by sign-in, reset codes and two-step codes | 3 wrong attempts lock for 1 hour, 3 more for 4 hours, then a week of suspension, then a ban only an admin lifts (Django admin, "Unlock"). Stored on the user so it survives restarts; the owner is emailed at each step. Unknown emails get the same answers from a cache so locks don't reveal who has an account |

@@ -106,3 +106,47 @@ class Invitation(models.Model):
             and self.revoked_at is None
             and self.expires_at > timezone.now()
         )
+
+
+class SingleSignOn(models.Model):
+    """A workspace's own OpenID Connect provider (Okta, Entra ID, Keycloak and the like)."""
+
+    workspace = models.OneToOneField(Workspace, on_delete=models.CASCADE, related_name="sso")
+    # Exactly as the provider's discovery document spells it; tokens must carry this "iss".
+    issuer = models.CharField(max_length=300)
+    client_id = models.CharField(max_length=255)
+    # Sealed with apps.files.crypto.seal; never sent back by the API.
+    client_secret = models.BinaryField()
+    authorize_url = models.CharField(max_length=500)
+    token_url = models.CharField(max_length=500)
+    jwks_url = models.CharField(max_length=500)
+    required = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = WorkspaceScopedManager["SingleSignOn"]()
+
+    def __str__(self) -> str:
+        return f"{self.issuer} for {self.workspace_id}"
+
+
+class SsoSignUp(models.Model):
+    """A first company sign-in by someone with no Baithak account, waiting for the emailed code
+    that proves they own the address the provider gave."""
+
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="+")
+    provider = models.CharField(max_length=40)
+    subject = models.CharField(max_length=255)
+    email = models.EmailField()
+    name = models.CharField(max_length=80, blank=True)
+    next_path = models.CharField(max_length=500, default="/")
+    code_hash = models.CharField(max_length=64, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    objects = WorkspaceScopedManager["SsoSignUp"]()
+
+    def __str__(self) -> str:
+        return f"{self.email} into {self.workspace_id}"

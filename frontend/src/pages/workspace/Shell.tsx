@@ -1,16 +1,27 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, NavLink, Navigate, Outlet, useMatch, useNavigate, useParams } from "react-router";
+import {
+  Link,
+  NavLink,
+  Navigate,
+  Outlet,
+  useLocation,
+  useMatch,
+  useNavigate,
+  useParams,
+} from "react-router";
 
 import { useChannels, type Channel } from "../../api/chat";
 import { useNotifications } from "../../api/notifications";
 import { api, type User } from "../../api/client";
-import { useWorkspace, useWorkspaces, type Workspace } from "../../api/workspaces";
+import { ssoStartUrl } from "../../api/sso";
+import { ApiError, useWorkspace, useWorkspaces, type Workspace } from "../../api/workspaces";
 import { ME } from "../../auth";
 import { channelTitle, isConversation } from "../../chat/conversations";
 import { TypingContext, useLive, useOnline } from "../../chat/live";
 import { badge } from "../../chat/unread";
 import { Wordmark } from "../../components/brand";
+import { AuthLayout, TextLink } from "../../components/ui";
 import { Avatar, ChannelIcon, PresenceDot, RoleBadge } from "../../components/workspace";
 import { rememberWorkspace } from "../../lastWorkspace";
 import { isAdmin } from "../../roles";
@@ -333,6 +344,27 @@ function Account({ me, slug }: { me: User; slug: string }) {
   );
 }
 
+/** The workspace requires company sign-in and this session hasn't used it (apps/workspaces/sso.py). */
+function SsoGate({ slug }: { slug: string }) {
+  const location = useLocation();
+  return (
+    <AuthLayout
+      title="Sign in through your company"
+      intro="This workspace asks everyone to sign in through its own provider before opening it."
+    >
+      <div className="flex flex-col gap-4">
+        <a
+          href={ssoStartUrl(slug, location.pathname)}
+          className="btn-lamp inline-flex h-12 items-center justify-center rounded-xl bg-accent px-5 font-semibold text-on-accent hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none"
+        >
+          Continue
+        </a>
+        <TextLink to="/">Back to your workspaces</TextLink>
+      </div>
+    </AuthLayout>
+  );
+}
+
 export function WorkspaceShell({ me }: { me: User }) {
   const { slug = "" } = useParams();
   const workspace = useWorkspace(slug);
@@ -349,6 +381,9 @@ export function WorkspaceShell({ me }: { me: User }) {
         Loading
       </p>
     );
+  }
+  if (workspace.error instanceof ApiError && workspace.error.status === 403) {
+    return <SsoGate slug={slug} />;
   }
   // Not a member, or no such workspace: the API answers the same 404 for both.
   if (workspace.isError) return <Navigate to="/" replace />;
