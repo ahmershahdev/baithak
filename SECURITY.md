@@ -68,7 +68,8 @@ the problem. Good-faith research that follows this policy will not be pursued.
 ## How Baithak is protected
 
 For context when looking for problems; details are in
-[docs/architecture.md](docs/architecture.md).
+[docs/architecture.md](docs/architecture.md), and the pre-launch review is
+[docs/security-review.md](docs/security-review.md).
 
 - Passwords hashed with Argon2id; per-account lockout ladder; reCAPTCHA and a honeypot on
   anonymous forms; CSRF checks on every request, signed in or not.
