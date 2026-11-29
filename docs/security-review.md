@@ -2,7 +2,7 @@
 
 Reviewed 2026-11-29, before launch, against the OWASP Top 10:2025 and the parts of ASVS 5.0
 that fit a chat app. It covers the code in this repository; the server, proxy and backups are
-reviewed again with the deploy. Each finding says what was wrong and what changed. Details of
+reviewed again with the deploy, which is optional and not confirmed. Each finding says what was wrong and what changed. Details of
 how things work are in [architecture.md](architecture.md); this page only says whether they
 hold up.
 

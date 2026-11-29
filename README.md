@@ -32,7 +32,10 @@ English.
 > [!NOTE]
 > **Pre-release (`v0.6.0`).** Milestones M1 to M6 are done: chat, files, search, notifications,
 > issues and integrations all work. M7 (docs and launch) is under way: end-to-end tests are in,
-> and the deploy to `baithak.ahmershah.dev` waits until hosting is confirmed. See [docs/roadmap.md](docs/roadmap.md) and
+> and the deploy to `baithak.ahmershah.dev` waits until hosting is confirmed.
+>
+> **Deployment is optional and not confirmed.** Baithak is complete without a public instance;
+> it runs locally with Docker Compose, and a hosted copy may or may not follow. See [docs/roadmap.md](docs/roadmap.md) and
 > [docs/status.md](docs/status.md).
 
 ![A channel with a thread open beside it](docs/screenshots/channel.png)

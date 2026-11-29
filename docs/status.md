@@ -133,9 +133,10 @@ Decided: messages are encrypted on the server, not end to end, so search, mentio
 digests and integrations keep working. Passwords stay Argon2id; adding bcrypt on top would add
 no strength.
 
-End-to-end tests are done (above). The deploy at `baithak.ahmershah.dev` and the `v1.0.0` tag
-are not planned until hosting is confirmed (decided 2026-11-29); until then the proxy items in
-security-review.md wait with it.
+End-to-end tests are done (above). **Deployment is optional and not confirmed** (decided
+2026-11-29): the deploy at `baithak.ahmershah.dev` and the `v1.0.0` tag happen only if hosting
+is confirmed, and the project is complete without them. The proxy items in security-review.md
+wait with it.
 
 Before launch, answer the open questions below. The repository has only `main`; merged
 branches are deleted on GitHub.
