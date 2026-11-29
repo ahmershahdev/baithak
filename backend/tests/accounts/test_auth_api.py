@@ -125,6 +125,20 @@ class TestVerifyEmail:
         assert first.status_code == 200
         assert second.status_code == 400
 
+    @pytest.mark.parametrize(("minutes", "status"), [(9, 200), (11, 400)])
+    def test_link_expires_after_ten_minutes(
+        self, api: APIClient, monkeypatch: pytest.MonkeyPatch, minutes: int, status: int
+    ) -> None:
+        user = make_user(email_verified_at=None)
+        sent_at = timezone.localtime().replace(tzinfo=None) - timedelta(minutes=minutes)
+        monkeypatch.setattr(email_verification_token, "_now", lambda: sent_at)
+        params = {"uid": encode_uid(user), "token": email_verification_token.make_token(user)}
+        monkeypatch.undo()
+
+        response = api.post("/api/v1/auth/verify-email/", params, format="json")
+
+        assert response.status_code == status
+
     @pytest.mark.parametrize("uid", ["not-base64!", "MTIzNDU2Nzg5"])
     def test_bad_uid_is_rejected(self, api: APIClient, uid: str) -> None:
         response = api.post(

@@ -263,7 +263,7 @@ const SECTIONS: DocSection[] = [
           ],
           ["Invitations", "7 days."],
           ["Password reset codes", "10 minutes."],
-          ["Email confirmation links", "1 day."],
+          ["Email confirmation links", "10 minutes."],
           [
             "Sign-in sessions and devices",
             "2 weeks, or until you or a device you trust signs them out.",

@@ -1,0 +1,20 @@
+# Baithak
+
+> Team chat with a small issue tracker. A workspace has channels, threads and direct messages
+> that update live, and issues that can start from a message and keep their discussion in a
+> thread. Made by Syed Ahmer Shah. Pre-release; the interface is in English.
+
+Workspaces, channels and messages sit behind sign-in and are not public. The pages below are
+the only public ones.
+
+## Pages
+
+- [Create an account](https://baithak.ahmershah.dev/signup): sign up with an email address or Google
+- [Sign in](https://baithak.ahmershah.dev/signin): sign-in page, with two-step codes and company sign-in
+- [Privacy](https://baithak.ahmershah.dev/privacy): what Baithak keeps, for how long, who else sees it, and how to delete it
+- [Contact](https://baithak.ahmershah.dev/contact): questions, bug reports and privacy requests
+
+## Details
+
+- [Full description](https://baithak.ahmershah.dev/llms-full.txt): features, security and privacy in one plain-text file
+- [Source code](https://github.com/ahmershahdev/baithak): MIT licensed, with architecture and security notes in docs/
