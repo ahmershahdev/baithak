@@ -75,3 +75,9 @@ def test_a_taken_handle_is_reported() -> None:
 
     with pytest.raises(CommandError, match="@bilal"):
         seed()
+
+
+def test_without_a_password_one_is_made_and_shown() -> None:
+    out = StringIO()
+    call_command("seed_demo", "--days", "2", stdout=out)
+    assert "Password for all of them: " in out.getvalue()

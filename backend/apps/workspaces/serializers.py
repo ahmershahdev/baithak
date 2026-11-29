@@ -19,12 +19,6 @@ class WorkspaceSerializer(serializers.Serializer[Member]):
 class WorkspaceWriteSerializer(serializers.Serializer[None]):
     name = serializers.CharField(max_length=80)
 
-    def validate_name(self, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise serializers.ValidationError("Give the workspace a name.")
-        return value
-
 
 class MemberSerializer(serializers.ModelSerializer[Member]):
     user_id = serializers.IntegerField(source="user.id", read_only=True)

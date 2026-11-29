@@ -1,11 +1,7 @@
 import io
 import os
-import shutil
 import socket
-import socketserver
-import threading
 import zipfile
-from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
 
@@ -22,35 +18,11 @@ from apps.accounts.models import User
 from apps.chat.models import Channel, Message
 from apps.files import links, scanning, storage, tasks
 from apps.files.models import Attachment, Scan
-from apps.workspaces.models import Workspace
-from tests.accounts.factories import make_user
+from tests.files.conftest import FakeClamd
 
 pytestmark = pytest.mark.django_db
 
 BASE = "/api/v1/workspaces/karachi-team/channels/"
-
-
-@pytest.fixture(autouse=True)
-def _clean_files() -> Iterator[None]:
-    yield
-    shutil.rmtree(settings.FILES_ROOT, ignore_errors=True)
-
-
-@pytest.fixture
-def owner() -> User:
-    return make_user(username="owner")
-
-
-@pytest.fixture
-def workspace(api: APIClient, owner: User) -> Workspace:
-    api.force_authenticate(owner)
-    response = api.post("/api/v1/workspaces/", {"name": "Karachi Team"}, format="json")
-    return Workspace.objects.get(slug=response.json()["slug"])
-
-
-@pytest.fixture
-def general(workspace: Workspace) -> Channel:
-    return Channel.objects.for_workspace(workspace).get(name="general")
 
 
 def upload(api: APIClient, channel: Channel, name: str, data: bytes) -> Any:
@@ -224,32 +196,6 @@ class TestWhenTheScannerIsDown:
 
         attachment.refresh_from_db()
         assert attachment.scan == Scan.CLEAN
-
-
-class FakeClamd(socketserver.BaseRequestHandler):
-    reply = b"stream: OK\0"
-    received: bytes = b""
-
-    def handle(self) -> None:
-        data = b""
-        while not data.endswith(b"\0\0\0\0") or len(data) < 14:
-            chunk = self.request.recv(65536)
-            if not chunk:
-                break
-            data += chunk
-        FakeClamd.received = data
-        self.request.sendall(FakeClamd.reply)
-
-
-@pytest.fixture
-def clamd() -> Iterator[tuple[str, int]]:
-    server = socketserver.TCPServer(("127.0.0.1", 0), FakeClamd)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    host, port = server.server_address[:2]
-    yield str(host), int(port)
-    server.shutdown()
-    server.server_close()
 
 
 class TestTheClamdClient:

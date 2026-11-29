@@ -99,6 +99,39 @@ services:
       retries: 60
       start_period: 20s
 
+  # The backend the fifteen-person swarm attacks (npm run swarm): like backend-e2e, with every
+  # real limit on. Its own database and Redis databases, emptied on every start.
+  backend-swarm:
+    <<: *backend
+    profiles: ["swarm"]
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.swarm
+      MYSQL_DATABASE: test_baithak_e2e_swarm
+      MYSQL_USER: ${MYSQL_USER:-baithak}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-baithak}
+      MYSQL_HOST: mysql
+      REDIS_URL: redis://redis:6379/6
+      CACHE_URL: redis://redis:6379/7
+      CELERY_BROKER_URL: redis://redis:6379/8
+    command: ["sh", "-c", "rm -rf var/swarm-mail && python scripts/reset_e2e_database.py && python manage.py migrate --noinput && daphne -b 0.0.0.0 -p 8002 config.asgi:application"]
+    ports:
+      - "127.0.0.1:8002:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health/', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+
+  swarm:
+    <<: *backend
+    profiles: ["swarm"]
+    environment: {}
+    command: ["python", "scripts/swarm.py"]
+    depends_on:
+      backend-swarm:
+        condition: service_healthy
+
   worker:
     <<: *backend
     # --beat runs the schedule (CELERY_BEAT_SCHEDULE) in this one worker; production runs a

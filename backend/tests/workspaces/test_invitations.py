@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.core import roles
 from apps.core.roles import Role
 from apps.workspaces.invitation_tokens import hash_token
 from apps.workspaces.invitations import mask_email
@@ -323,4 +324,19 @@ def test_members_cannot_revoke(api: APIClient, owner: User, workspace: Workspace
 
     response = api.delete(f"{INVITES}{pending.pk}/")
 
+    assert response.status_code == 403
+
+
+def test_the_role_rule_is_checked_again_in_the_view(
+    api: APIClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = make_user()
+    api.force_authenticate(owner)
+    slug = api.post("/api/v1/workspaces/", {"name": "Chai"}, format="json").json()["slug"]
+    monkeypatch.setattr(roles, "can_invite", lambda actor, invited: False)
+    response = api.post(
+        f"/api/v1/workspaces/{slug}/invitations/",
+        {"email": "new@example.com", "role": "member"},
+        format="json",
+    )
     assert response.status_code == 403

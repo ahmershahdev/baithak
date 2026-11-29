@@ -9,6 +9,7 @@ from channels.testing import WebsocketCommunicator
 from django.conf import settings
 from django.core import mail
 from django.test import Client, TestCase
+from django.utils import timezone
 from joserfc import jwt
 from joserfc.jwk import RSAKey
 from rest_framework.test import APIClient
@@ -17,6 +18,7 @@ from apps.accounts import oidc
 from apps.accounts.models import ExternalIdentity, User
 from apps.core.roles import Role
 from apps.files import crypto
+from apps.workspaces import tasks as workspace_tasks
 from apps.workspaces.models import AuditEvent, Member, SingleSignOn, SsoSignUp, Workspace
 from tests.accounts.factories import make_user
 from tests.test_access import ENDPOINTS
@@ -350,3 +352,94 @@ async def test_the_socket_refuses_a_member_who_skipped_it() -> None:
     connected, code = await communicator.connect()
     assert not connected
     assert code == 4403
+
+
+class TestSettingsEdges:
+    def test_reading_the_settings(self, api: APIClient, owner: User, connected: Workspace) -> None:
+        api.force_authenticate(owner)
+        assert api.get("/api/v1/workspaces/acme/sso/").json()["connected"] is True
+
+    def test_a_first_connection_needs_the_secret(
+        self, api: APIClient, owner: User, workspace: Workspace, idp: FakeIdp
+    ) -> None:
+        api.force_authenticate(owner)
+        response = api.put(
+            "/api/v1/workspaces/acme/sso/",
+            {"issuer": ISSUER, "client_id": CLIENT_ID, "enforced": False},
+            format="json",
+        )
+        assert response.status_code == 400
+        assert "client_secret" in response.json()
+
+    def test_saving_the_same_settings_writes_no_audit_row(
+        self, api: APIClient, owner: User, connected: Workspace
+    ) -> None:
+        before = AuditEvent.objects.count()
+        api.force_authenticate(owner)
+        response = api.put(
+            "/api/v1/workspaces/acme/sso/",
+            {"issuer": ISSUER, "client_id": CLIENT_ID, "enforced": False},
+            format="json",
+        )
+        assert response.status_code == 200
+        assert AuditEvent.objects.count() == before
+
+    def test_disconnecting_what_was_never_connected(
+        self, api: APIClient, owner: User, workspace: Workspace
+    ) -> None:
+        api.force_authenticate(owner)
+        response = api.delete("/api/v1/workspaces/acme/sso/")
+        assert response.status_code == 204
+
+    def test_an_issuer_that_is_not_https(
+        self, api: APIClient, owner: User, workspace: Workspace
+    ) -> None:
+        api.force_authenticate(owner)
+        response = api.put(
+            "/api/v1/workspaces/acme/sso/",
+            {
+                "issuer": "http://acme.example",
+                "client_id": "x",
+                "client_secret": "y",
+                "enforced": False,
+            },
+            format="json",
+        )
+        assert response.status_code == 400
+        assert "issuer" in response.json()
+
+    def test_a_discovery_document_that_is_not_an_object(
+        self, api: APIClient, owner: User, workspace: Workspace, idp: FakeIdp
+    ) -> None:
+        idp.discovery = ["not", "an", "object"]  # type: ignore[assignment]
+        assert connect(api, owner).status_code == 400
+
+
+class TestSignUpEdges:
+    def test_cancelled_at_the_provider(self, api: APIClient, connected: Workspace) -> None:
+        response = api.get(f"{AUTH}sso/acme/callback/", {"error": "access_denied"})
+        assert response.status_code == 302
+        assert "sso_cancelled" in response["Location"]
+
+    def test_confirming_with_nothing_pending(self, api: APIClient, connected: Workspace) -> None:
+        assert api.get(f"{AUTH}sso/confirm/").status_code == 404
+        assert api.post(f"{AUTH}sso/confirm/", {"code": "123456"}, format="json").status_code == 400
+
+    def test_a_pending_sign_up_already_used(
+        self, api: APIClient, connected: Workspace, idp: FakeIdp
+    ) -> None:
+        go_and_come_back(api, idp)
+        SsoSignUp.objects.update(used_at=timezone.now())
+        assert api.get(f"{AUTH}sso/confirm/").status_code == 404
+
+    def test_an_account_made_with_that_email_meanwhile(
+        self, api: APIClient, connected: Workspace, idp: FakeIdp
+    ) -> None:
+        go_and_come_back(api, idp)
+        code = mail.outbox[-1].subject.split()[0]
+        make_user(email="sana@acme.example")
+        response = api.post(f"{AUTH}sso/confirm/", {"code": code}, format="json")
+        assert response.status_code == 400
+
+    def test_a_code_for_a_sign_up_that_is_gone(self) -> None:
+        workspace_tasks.send_sso_code(999_999)
