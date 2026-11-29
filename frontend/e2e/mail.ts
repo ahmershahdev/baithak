@@ -51,7 +51,7 @@ export function linkIn(message: string, path: string): string {
 }
 
 export function codeIn(message: string): string {
-  const match = /^\s+(\d{6})$/m.exec(message);
+  const match = /^ {4}(\d{6})$/m.exec(message);
   if (!match?.[1]) throw new Error(`no code in:\n${message}`);
   return match[1];
 }

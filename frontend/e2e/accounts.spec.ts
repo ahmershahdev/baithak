@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { codeIn, mailTo } from "./mail";
-import { closePeople, createWorkspace, PASSWORD, signUp } from "./people";
+import { closePeople, createWorkspace, newPassword, PASSWORD, signUp } from "./people";
 
 test.afterEach(closePeople);
 
@@ -12,7 +12,7 @@ test("sign out, a wrong password, then sign in", async ({ browser }) => {
   await expect(page).toHaveURL(/\/signin/);
 
   await page.getByLabel("Email").fill(amna.email);
-  await page.getByLabel("Password", { exact: true }).fill("Not-The-Password-1");
+  await page.getByLabel("Password", { exact: true }).fill(newPassword());
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("The email or password is wrong.")).toBeVisible();
 
@@ -31,9 +31,10 @@ test("a forgotten password is reset with the emailed code", async ({ browser }) 
   await page.getByRole("button", { name: /send/i }).click();
   await page.getByRole("link", { name: "Enter the code" }).click();
 
+  const changed = newPassword();
   const code = codeIn(await mailTo(amna.email, "reset code"));
   await page.getByLabel("Code").fill(code);
-  await page.getByLabel("New password").fill("Lamp-Lit-Room-2077");
+  await page.getByLabel("New password").fill(changed);
   await page.getByRole("button", { name: /save/i }).click();
   await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible();
 
@@ -42,7 +43,7 @@ test("a forgotten password is reset with the emailed code", async ({ browser }) 
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("The email or password is wrong.")).toBeVisible();
-  await page.getByLabel("Password", { exact: true }).fill("Lamp-Lit-Room-2077");
+  await page.getByLabel("Password", { exact: true }).fill(changed);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: `Welcome, ${amna.name}` })).toBeVisible();
 });

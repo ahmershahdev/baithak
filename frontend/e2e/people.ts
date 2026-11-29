@@ -4,7 +4,12 @@ import { expect, type Browser, type BrowserContext, type Page } from "@playwrigh
 
 import { linkIn, mailTo } from "./mail";
 
-export const PASSWORD = "Chai-At-Four-2026";
+/** A fresh password that meets the rules (two of each case, two digits, a symbol). */
+export function newPassword() {
+  return `TQ-ab-${randomBytes(8).toString("hex")}-77`;
+}
+
+export const PASSWORD = newPassword();
 
 export type Person = { email: string; handle: string; name: string; page: Page };
 
