@@ -92,13 +92,22 @@ those rules, with tests for each.
 
 ```mermaid
 flowchart LR
-  web["React web app"] -- "REST" --> api["Django + DRF"]
-  web -- "WebSocket" --> ws["Channels consumers"]
-  api --> db[("MySQL")]
-  api -- "after commit" --> redis[("Redis")] --> ws
-  api -- "tasks" --> redis --> worker["Celery: email, virus scans,<br/>previews, webhooks"]
+  web["React web app"]
+  api["Django + DRF"]
+  ws["Channels consumers"]
+  db[("MySQL")]
+  redis[("Redis")]
+  worker["Celery: email, virus scans, previews, webhooks"]
+  gh["GitHub"]
+  web -->|REST| api
+  web -->|WebSocket| ws
+  api --> db
+  api -->|after commit| redis
+  redis --> ws
+  api -->|tasks| redis
+  redis --> worker
   worker --> db
-  gh["GitHub"] -- "signed webhooks" --> api
+  gh -->|signed webhooks| api
 ```
 
 Messages are saved before they are broadcast, each channel numbers its messages, and a client

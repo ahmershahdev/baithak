@@ -6,32 +6,35 @@ How Baithak is built and why. Change it in the same pull request that changes th
 
 ```mermaid
 flowchart LR
-  browser["React web app<br/>(Vite build, CSP)"]
-  proxy["Reverse proxy<br/>TLS, frame-ancestors"]
-  api["Django + DRF<br/>REST API"]
-  ws["Channels consumers<br/>one socket per tab"]
-  core["apps/core<br/>plain Python rules"]
-  mysql[("MySQL 8.4<br/>one schema, FULLTEXT")]
-  redis[("Redis<br/>channel layer, presence,<br/>cache, Celery broker")]
-  celery["Celery workers<br/>email, scans, previews,<br/>webhooks, digests"]
+  browser["React web app, Vite build with CSP"]
+  proxy["Reverse proxy: TLS, frame-ancestors"]
+  api["Django + DRF REST API"]
+  ws["Channels consumers, one socket per tab"]
+  core["apps/core: plain Python rules"]
+  mysql[("MySQL 8.4, one schema, FULLTEXT")]
+  redis[("Redis: channel layer, presence, cache, broker")]
+  celery["Celery: email, scans, previews, webhooks, digests"]
   clam["ClamAV"]
-  files[("Encrypted files<br/>AES-256-GCM")]
+  files[("Files, AES-256-GCM at rest")]
   github["GitHub webhooks"]
   resend["Resend SMTP"]
 
-  browser -- "REST + session cookie" --> proxy --> api
-  browser -- "WebSocket" --> proxy --> ws
+  browser -->|REST and WebSocket| proxy
+  proxy -->|REST| api
+  proxy -->|WebSocket| ws
   api --> core
   ws --> core
   api --> mysql
-  api -- "on_commit: group send" --> redis --> ws
-  api -- "tasks" --> redis --> celery
+  api -->|group send after commit| redis
+  redis --> ws
+  api -->|tasks| redis
+  redis --> celery
   celery --> mysql
   celery --> clam
   celery --> files
-  api -- "signed links" --> files
+  api -->|signed links| files
   celery --> resend
-  github -- "HMAC-signed delivery" --> api
+  github -->|HMAC-signed delivery| api
 ```
 
 The web app reads and writes through the REST API. The WebSocket carries live events (new,
