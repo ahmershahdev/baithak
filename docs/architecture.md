@@ -4,13 +4,34 @@ How Baithak is built and why. Change it in the same pull request that changes th
 
 ## Parts
 
-```
-React web app  ──REST──>  Django + DRF (ASGI)  ──>  MySQL 8.4 (all workspaces, one schema)
-      │                         │              ──>  Redis (channel layer, presence, cache)
-      └──WebSocket──>  Channels consumers  ──group send──>  every open tab in the channel
-                                │
-                                v
-                          Celery workers  ──>  emails, previews, webhook deliveries, search
+```mermaid
+flowchart LR
+  browser["React web app<br/>(Vite build, CSP)"]
+  proxy["Reverse proxy<br/>TLS, frame-ancestors"]
+  api["Django + DRF<br/>REST API"]
+  ws["Channels consumers<br/>one socket per tab"]
+  core["apps/core<br/>plain Python rules"]
+  mysql[("MySQL 8.4<br/>one schema, FULLTEXT")]
+  redis[("Redis<br/>channel layer, presence,<br/>cache, Celery broker")]
+  celery["Celery workers<br/>email, scans, previews,<br/>webhooks, digests"]
+  clam["ClamAV"]
+  files[("Encrypted files<br/>AES-256-GCM")]
+  github["GitHub webhooks"]
+  resend["Resend SMTP"]
+
+  browser -- "REST + session cookie" --> proxy --> api
+  browser -- "WebSocket" --> proxy --> ws
+  api --> core
+  ws --> core
+  api --> mysql
+  api -- "on_commit: group send" --> redis --> ws
+  api -- "tasks" --> redis --> celery
+  celery --> mysql
+  celery --> clam
+  celery --> files
+  api -- "signed links" --> files
+  celery --> resend
+  github -- "HMAC-signed delivery" --> api
 ```
 
 The web app reads and writes through the REST API. The WebSocket carries live events (new,
@@ -65,6 +86,53 @@ webhook_delivery  workspace_id, webhook_id, event, external_id, text (until done
 notification      user_id, kind, channel_id and message_id, or issue_id; actor_id, read_at, emailed_at
 ```
 
+The core of it, as an entity diagram (every workspace-owned table also carries `workspace_id`):
+
+```mermaid
+erDiagram
+  USER ||--o{ MEMBER : "belongs through"
+  WORKSPACE ||--o{ MEMBER : has
+  WORKSPACE ||--o{ AUDIT_EVENT : records
+  WORKSPACE ||--o{ INVITATION : sends
+  WORKSPACE ||--o{ CHANNEL : has
+  CHANNEL ||--o{ CHANNEL_MEMBER : has
+  USER ||--o{ CHANNEL_MEMBER : joins
+  CHANNEL ||--o{ MESSAGE : "orders by seq"
+  MESSAGE ||--o{ MESSAGE : "thread replies"
+  USER |o--o{ MESSAGE : writes
+  MESSAGE ||--o{ REACTION : gets
+  MESSAGE |o--o{ ATTACHMENT : carries
+  WORKSPACE ||--o{ PROJECT : has
+  PROJECT ||--o{ ISSUE : "numbers without gaps"
+  PROJECT ||--o{ LABEL : has
+  MESSAGE |o--o| ISSUE : "starts"
+  CHANNEL ||--o{ WEBHOOK : "posts into"
+  WEBHOOK ||--o{ WEBHOOK_DELIVERY : logs
+  USER ||--o{ NOTIFICATION : receives
+  USER ||--o{ DEVICE : "signed in on"
+  USER ||--o{ EXTERNAL_IDENTITY : "links (Google, company)"
+  WORKSPACE |o--o| SINGLE_SIGN_ON : "may require"
+
+  CHANNEL {
+    string kind "public, private, direct, group"
+    int last_seq "taken under row lock"
+    int last_event "bumped on every change"
+  }
+  MESSAGE {
+    int seq "unique per channel"
+    int event "last change"
+    datetime deleted_at "row kept, text removed"
+  }
+  ATTACHMENT {
+    string scan "pending, clean, infected, damaged"
+    string storage_key "outside the web root"
+  }
+  ISSUE {
+    int number "unique per project"
+    string status
+  }
+```
+
 `message (channel_id, seq)` is unique: `seq` comes from `channel.last_seq`, taken under
 `select_for_update` in the same transaction as the insert, so every client sees one order.
 
@@ -84,6 +152,23 @@ they changed, so nothing that happened while the socket was down is missed.
    `seq`. The socket speeds things up; the database is the truth.
 4. Mentions and direct messages create notifications in Celery; email goes out only if the person
    hasn't read them after a delay and isn't in quiet hours.
+
+```mermaid
+sequenceDiagram
+  participant A as Amna's tab
+  participant API as Django API
+  participant DB as MySQL
+  participant R as Redis layer
+  participant B as Bilal's tabs
+  A->>API: POST message (client_id)
+  API->>API: apps/core: may Amna post here?
+  API->>DB: lock channel row, seq = last_seq + 1, insert
+  DB-->>API: commit
+  API-->>A: 201 with seq and event
+  API->>R: on_commit: group send to channel group
+  R-->>B: message frame
+  Note over B: a gap in seq or a reconnect<br/>asks GET ?after_event=N
+```
 
 ## The socket
 
