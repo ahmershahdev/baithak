@@ -122,7 +122,8 @@ class TestDeletedMeanwhile:
         sent = api.post(self.url(general), {"body": "hello"}, format="json").json()
         one = f"{self.url(general)}{sent['seq']}/"
         assert api.patch(one, {"body": "changed"}, format="json").status_code == 404
-        assert api.delete(one).status_code == 404
+        deleted = api.delete(one)
+        assert deleted.status_code == 404
         reacted = api.post(f"{one}reactions/", {"emoji": "✅"}, format="json")
         assert reacted.status_code == 404
 

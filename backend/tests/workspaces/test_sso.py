@@ -388,7 +388,8 @@ class TestSettingsEdges:
         self, api: APIClient, owner: User, workspace: Workspace
     ) -> None:
         api.force_authenticate(owner)
-        assert api.delete("/api/v1/workspaces/acme/sso/").status_code == 204
+        response = api.delete("/api/v1/workspaces/acme/sso/")
+        assert response.status_code == 204
 
     def test_an_issuer_that_is_not_https(
         self, api: APIClient, owner: User, workspace: Workspace

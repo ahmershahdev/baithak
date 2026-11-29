@@ -21,7 +21,8 @@ def test_an_incoming_webhook_needs_a_name(api: APIClient, general: Channel) -> N
 
 
 def test_an_unknown_webhook(api: APIClient, general: Channel) -> None:
-    assert api.delete(f"{WEBHOOKS}999999/").status_code == 404
+    deleted = api.delete(f"{WEBHOOKS}999999/")
+    assert deleted.status_code == 404
     assert api.get(f"{WEBHOOKS}999999/deliveries/").status_code == 404
 
 

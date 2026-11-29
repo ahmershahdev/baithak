@@ -322,7 +322,8 @@ class Swarm:
                 await ws.send(json.dumps({"type": "ping"}))
             await asyncio.wait_for(drain(ws), 15)
         except (websockets.ConnectionClosed, TimeoutError):
-            pass
+            # The close code below says whether the server cut it off, which is the point.
+            await ws.close()
         self.check(
             person,
             "60 frames in a burst on one socket",
