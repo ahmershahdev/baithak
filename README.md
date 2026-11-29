@@ -88,6 +88,32 @@ those rules, with tests for each.
 | CI | GitHub Actions, CodeQL, SonarCloud, Dependabot |
 | Run | Docker Compose |
 
+## How it fits together
+
+```mermaid
+flowchart LR
+  web["React web app"]
+  api["Django + DRF"]
+  ws["Channels consumers"]
+  db[("MySQL")]
+  redis[("Redis")]
+  worker["Celery: email, virus scans, previews, webhooks"]
+  gh["GitHub"]
+  web -->|REST| api
+  web -->|WebSocket| ws
+  api --> db
+  api -->|after commit| redis
+  redis --> ws
+  api -->|tasks| redis
+  redis --> worker
+  worker --> db
+  gh -->|signed webhooks| api
+```
+
+Messages are saved before they are broadcast, each channel numbers its messages, and a client
+that reconnects asks for what it missed. The data model, the message flow and every decision are
+in [docs/architecture.md](docs/architecture.md).
+
 ## Run it locally
 
 You need Docker with Compose and Node 22.12 or later. [uv](https://docs.astral.sh/uv/) is only
