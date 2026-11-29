@@ -91,12 +91,6 @@ class TestScanningUploads:
         assert not (settings.FILES_ROOT / attachment.storage_key).exists()
         url = links.url("karachi-team", attachment.pk, links.ORIGINAL)
         assert api.get(url).status_code == 404
-        refused = api.post(
-            f"{BASE}{general.pk}/messages/",
-            {"body": "", "attachments": [attachment.pk]},
-            format="json",
-        )
-        assert refused.status_code == 400
 
     @pytest.mark.parametrize(
         ("name", "data", "reason"),
@@ -167,6 +161,23 @@ class TestScanningUploads:
             page["messages"][0]["attachments"][0]["scan_note"]
             == "Removed: a virus scan flagged it."
         )
+
+    def test_a_file_refused_before_sending_still_sends_and_says_why(
+        self, api: APIClient, general: Channel
+    ) -> None:
+        attachment = uploaded(api, general, "eicar.txt", scanning.EICAR)
+        assert Attachment.objects.get(pk=attachment.pk).scan == Scan.INFECTED
+
+        sent = api.post(
+            f"{BASE}{general.pk}/messages/",
+            {"body": "the invoice", "attachments": [attachment.pk]},
+            format="json",
+        )
+
+        assert sent.status_code == 201
+        shown = sent.json()["attachments"][0]
+        assert shown["url"] is None
+        assert shown["scan_note"] == "Removed: a virus scan flagged it."
 
 
 class TestWhenTheScannerIsDown:

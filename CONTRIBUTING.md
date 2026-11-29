@@ -35,13 +35,14 @@ Read before you start:
 - Branch names: `feat/...`, `fix/...`, `docs/...`, `chore/...`.
 - Commit messages and PR titles: short and imperative, no prefixes ("Add reactions to replies").
 - Fill in the pull request template, and link the issue it closes.
-- Every check must pass: `backend`, `frontend`, CodeQL and SonarCloud. Run them locally first;
+- Every check must pass: `backend`, `frontend`, `e2e`, CodeQL and SonarCloud. Run them locally first;
   the commands are in the [README](README.md#checks).
 
 ## What a change needs
 
 - **Tests.** Logic in `backend/apps/core` is plain Python with 100% branch coverage. New
   endpoints and WebSocket events go into the access test (a channel you can't see is `404`).
+  A change to a main flow (sign-up, chat, files, issues, search) keeps `npm run e2e` passing.
 - **The API contract.** A change to the API regenerates `backend/openapi.yaml` and
   `frontend/src/api/schema.d.ts` in the same pull request.
 - **Docs.** A changed decision updates [docs/architecture.md](docs/architecture.md) or

@@ -220,7 +220,9 @@ messages; deleting someone else's message still is.
 Every upload starts `pending` and nobody, the uploader included, can download it until it is
 `clean`: the download view answers 404 and the API gives no `url` before then. The upload itself
 answers at once; the file can be sent while it is checked, and the message shows "Checking for
-viruses" until it is done. A file the scan refused can't be sent.
+viruses" until it is done. A file the scan refused before it was sent still goes out with
+the message and shows why, the same as one refused after; turning the message away left it
+stuck on "Not sent" with no reason (found by the end-to-end tests).
 
 `apps.files.tasks.scan_file` runs on its own Celery queue, `scan`, so a burst of uploads never
 holds up email, previews or webhooks. It first checks the whole file (`apps/files/inspect.py`):
@@ -444,6 +446,21 @@ messages. People sign in as handle@slug.example; their email notifications are o
 `.example` is a reserved domain, so nothing is ever mailed. A second run refuses unless
 given `--reset`, which deletes the two workspaces and their people first. The full run
 takes about five minutes (`--days` makes it shorter).
+
+## End-to-end tests
+
+`frontend/e2e` drives real Chromium through the main flows: sign-up with the mailed link, sign-in,
+password reset by code, an outsider kept out, two people in one channel (live messages, edits,
+deletes, threads, reactions, catching up after being offline), a clean and an infected upload,
+an issue from a message on the board and in search, and the search-engine tags.
+
+They run against the production build (`vite preview`, CSP included) and `backend-e2e`
+(`config.settings.e2e`): Daphne without the reloader, the database `test_baithak_e2e` dropped on
+every start (`scripts/reset_e2e_database.py` refuses any other name), Redis databases 3 to 5,
+mail written to `backend/var/e2e-mail` for the tests to read, tasks run in the request, the
+fake scanner and throttles raised, since every browser shares one address. Each test signs up
+its own people, so tests never share state. One worker locally, two in CI; more starve a
+four-core laptop.
 
 ## Unread counts
 

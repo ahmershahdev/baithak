@@ -75,6 +75,30 @@ services:
       retries: 30
       start_period: 10s
 
+  # The backend for the Playwright tests (npm run e2e): its own database, emptied on every
+  # start, and its own Redis databases, so development data is never touched.
+  backend-e2e:
+    <<: *backend
+    profiles: ["e2e"]
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.e2e
+      MYSQL_DATABASE: test_baithak_e2e
+      MYSQL_USER: ${MYSQL_USER:-baithak}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-baithak}
+      MYSQL_HOST: mysql
+      REDIS_URL: redis://redis:6379/3
+      CACHE_URL: redis://redis:6379/4
+      CELERY_BROKER_URL: redis://redis:6379/5
+    command: ["sh", "-c", "python scripts/reset_e2e_database.py && python manage.py migrate --noinput && daphne -b 0.0.0.0 -p 8001 config.asgi:application"]
+    ports:
+      - "127.0.0.1:8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health/', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+
   worker:
     <<: *backend
     # --beat runs the schedule (CELERY_BEAT_SCHEDULE) in this one worker; production runs a

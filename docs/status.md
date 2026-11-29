@@ -92,6 +92,14 @@ progress, with its last two items on hold.
   password form of its own: it sends people to the app's sign-in and lets in only staff whose
   session passed a two-step code. Deploy items listed there: `frame-ancestors` from the proxy,
   `NUM_PROXIES`, private networks for MySQL, Redis and ClamAV, error alerts, image digests.
+- **End-to-end tests**: `npm run e2e` runs nine Playwright tests in Chromium against the
+  production build and a backend of its own (`backend-e2e`, emptied on every start): sign-up by
+  the mailed link, sign-in, reset by code, an outsider kept out, two people in one channel
+  (live messages, edits, deletes, threads, reactions, catch-up after going offline), files
+  clean and infected, an issue from a message on the board and in search, and the search-engine
+  tags. New CI job `e2e`; add it to the "Protect main" required checks. The tests found one bug:
+  a file refused by the scan before its message was sent left that message stuck on "Not sent"
+  with no reason; it now goes out and shows why, like a file refused after sending.
 - **Checklist and search pass**: the security items asked for before the tests checked one by
   one (security-review.md, Checklist). Email confirmation links now expire after 10 minutes,
   like reset codes. For search: `robots.txt`, `sitemap.xml`, `llms.txt`, `llms-full.txt`, Open
@@ -125,10 +133,9 @@ Decided: messages are encrypted on the server, not end to end, so search, mentio
 digests and integrations keep working. Passwords stay Argon2id; adding bcrypt on top would add
 no strength.
 
-Then, when the maintainer says go:
-
-1. End-to-end tests with Playwright for the main flows, including two browsers in one channel.
-2. Deploy at `baithak.ahmershah.dev` and tag `v1.0.0`. Hosting is not confirmed yet.
+End-to-end tests are done (above). The deploy at `baithak.ahmershah.dev` and the `v1.0.0` tag
+are not planned until hosting is confirmed (decided 2026-11-29); until then the proxy items in
+security-review.md wait with it.
 
 Before launch, answer the open questions below. The repository has only `main`; merged
 branches are deleted on GitHub.
