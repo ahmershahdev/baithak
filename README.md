@@ -151,6 +151,14 @@ chromium` in `frontend`:
 npm run e2e
 ```
 
+Fifteen simulated people using and abusing the app at once (throttles, lockouts, socket limits,
+bad files, races), and a read-only smoke check of any running copy:
+
+```sh
+npm run swarm
+python backend/scripts/smoke.py http://localhost:5173
+```
+
 ### Screenshots
 
 The pictures in this README come from the demo data. To take them again, with the stack and

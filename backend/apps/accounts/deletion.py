@@ -39,10 +39,6 @@ def _plan(user: User) -> dict[OnAccountDeletion, list[tuple[Workspace, Member]]]
     return plan
 
 
-def blocking_workspaces(user: User) -> list[Workspace]:
-    return [workspace for workspace, _ in _plan(user)[OnAccountDeletion.BLOCK]]
-
-
 def delete_account(user: User) -> None:
     """Delete the person and everything only they had. Their messages, files and issues stay
     in shared workspaces with no author (the foreign keys are SET_NULL)."""

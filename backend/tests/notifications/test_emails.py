@@ -11,10 +11,11 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.chat import messages, presence
-from apps.chat.models import Channel, ChannelMember
+from apps.chat.models import Channel, ChannelMember, Message
 from apps.core.channels import ChannelKind
 from apps.core.notifications import EMAIL_AFTER
 from apps.core.roles import Role
+from apps.notifications import tasks
 from apps.notifications.models import Notification
 from apps.notifications.tasks import email_person, email_unread
 from apps.workspaces.models import Member, Workspace
@@ -238,3 +239,55 @@ class TestSettingsApi:
         api.force_authenticate(None)
 
         assert api.get(self.URL).status_code == 403
+
+
+class TestDigestWording:
+    """How the digest reads for direct and group messages, long text, many items and several
+    workspaces; unsaved rows are enough, the wording only reads their fields."""
+
+    def item(self, kind: str, body: str, workspace: Workspace, channel_kind: str) -> Notification:
+        channel = Channel(name="dev", kind=channel_kind)
+        message = Message(body=body, author=None)
+        return Notification(
+            kind=kind,
+            channel=channel,
+            message=message,
+            workspace=workspace,
+            workspace_id=workspace.pk,
+        )
+
+    def test_where_and_who(self) -> None:
+        team = Workspace(pk=1, name="Team", slug="team")
+        direct = self.item("direct", "salaam", team, ChannelKind.DIRECT)
+        group = self.item("direct", "x" * 500, team, ChannelKind.GROUP)
+        assert tasks._line(direct) == "Someone wrote to you in a direct message:\n  salaam"
+        assert tasks._line(group).startswith("Someone wrote to you in a group conversation:")
+        assert tasks._line(group).endswith("...")
+
+    def test_many_items_across_workspaces(self) -> None:
+        one, two = Workspace(pk=1, name="One", slug="one"), Workspace(pk=2, name="Two", slug="two")
+        items = [
+            self.item("mention", f"note {n}", one if n % 2 else two, ChannelKind.PUBLIC)
+            for n in range(tasks.MAX_LISTED + 2)
+        ]
+        subject, body = tasks._compose(items)
+        assert subject == f"{len(items)} unread messages for you on Baithak"
+        assert body.count("\n  note") == tasks.MAX_LISTED
+        assert "...and 2 more." in body
+
+
+def test_items_claimed_by_another_run_are_not_sent_twice(
+    owner: User, general: Channel, bilal: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    messages.post(general, owner, "@bilal the invoice")
+    age_all()
+    real = tasks._sendable
+
+    def claimed_meanwhile(user: User, found: list[Notification]) -> list[Notification]:
+        keep = real(user, found)
+        Notification.objects.update(emailed_at=timezone.now())
+        return keep
+
+    monkeypatch.setattr(tasks, "_sendable", claimed_meanwhile)
+    email_person(bilal.pk)
+    assert mail.outbox == []

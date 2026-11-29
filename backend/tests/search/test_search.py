@@ -141,11 +141,17 @@ class TestFilters:
         in_random = find(signed_in, q="budget", channel=random.pk)
         by_bilal = find(signed_in, q="budget", author="@Bilal")
         recent = find(signed_in, q="budget", after=timezone.now().date().isoformat())
+        older = find(
+            signed_in,
+            q="budget",
+            before=(timezone.now() - datetime.timedelta(days=7)).date().isoformat(),
+        )
 
         assert bodies(in_random) == ["budget draft in random"]
         assert bodies(by_bilal) == ["budget draft from bilal"]
         assert "budget draft in random" not in bodies(recent)
         assert len(bodies(recent)) == 2
+        assert bodies(older) == ["budget draft in random"]
 
     def test_a_day_range_backwards_is_refused(self, signed_in: APIClient, general: Channel) -> None:
         response = signed_in.get(

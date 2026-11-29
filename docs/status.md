@@ -84,7 +84,7 @@ progress, with its last two items on hold.
   an emailed code, existing accounts link while signed in. Owner-chosen addresses are fetched
   only over https from public IPs. SAML left out on purpose (architecture.md, Decisions).
 - **Abuse limits**: 20 open sockets and 30 connections a minute per person, 30 frames per 10
-  seconds per socket and 4 KB frames (4429 past them); 3 contact messages a day per address;
+  seconds per socket (4429 past them), frames over 4 KB dropped unread; 3 contact messages a day per address;
   GitHub deliveries posted once per signed body and refused after 7 days. Fixed a race where an
   edit waiting on the channel lock could write text back into a message deleted meanwhile.
 - **Security review** ([security-review.md](security-review.md)): every OWASP Top 10:2025
@@ -100,6 +100,14 @@ progress, with its last two items on hold.
   tags. New CI job `e2e`; add it to the "Protect main" required checks. The tests found one bug:
   a file refused by the scan before its message was sent left that message stuck on "Not sent"
   with no reason; it now goes out and shows why, like a file refused after sending.
+- **Swarm, smoke, stress and full coverage**: `npm run swarm` sets fifteen simulated people on
+  a backend with every real limit on; all 32 checks pass (architecture.md, Swarm, smoke and
+  stress tests). `backend/scripts/smoke.py` checks any running copy; CI runs it after the e2e
+  tests. Stress: one Daphne process holds 300 sockets at p95 483 ms and falls behind past that
+  (1000 sockets lose a third of deliveries). Backend coverage is now 100% with branches, gated in
+  CI (settings, migrations and the load check left out). Found and fixed: dead code
+  (`deletion.blocking_workspaces`, an unreachable workspace-name check). Found and accepted: the
+  post throttle lets about 3 extra through under 160 parallel sends. `e2e` is a required check.
 - **Checklist and search pass**: the security items asked for before the tests checked one by
   one (security-review.md, Checklist). Email confirmation links now expire after 10 minutes,
   like reset codes. For search: `robots.txt`, `sitemap.xml`, `llms.txt`, `llms-full.txt`, Open

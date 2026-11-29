@@ -1,6 +1,7 @@
 from typing import Any
 
 import pytest
+from django.db import IntegrityError
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
@@ -280,3 +281,32 @@ class TestAuditLog:
         api.force_authenticate(join(workspace, Role.MEMBER, "member"))
 
         assert api.get("/api/v1/workspaces/karachi-team/audit/").status_code == 403
+
+
+class TestRaces:
+    def test_a_slug_taken_between_the_check_and_the_insert(
+        self, api: APIClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        real = Workspace.objects.create
+        tries: list[str] = []
+
+        def first_one_loses(**fields: Any) -> Workspace:
+            tries.append(fields["slug"])
+            if len(tries) == 1:
+                raise IntegrityError
+            return real(**fields)
+
+        monkeypatch.setattr(Workspace.objects, "create", first_one_loses)
+        api.force_authenticate(make_user())
+        response = api.post("/api/v1/workspaces/", {"name": "Chai"}, format="json")
+        assert response.status_code == 201
+        assert len(tries) == 2
+
+    def test_no_free_slug_at_all(self, api: APIClient, monkeypatch: pytest.MonkeyPatch) -> None:
+        def always_taken(**fields: Any) -> Workspace:
+            raise IntegrityError
+
+        monkeypatch.setattr(Workspace.objects, "create", always_taken)
+        api.force_authenticate(make_user())
+        with pytest.raises(IntegrityError, match="free workspace slug"):
+            api.post("/api/v1/workspaces/", {"name": "Chai"}, format="json")

@@ -462,6 +462,33 @@ fake scanner and throttles raised, since every browser shares one address. Each 
 its own people, so tests never share state. One worker locally, two in CI; more starve a
 four-core laptop.
 
+## Swarm, smoke and stress tests
+
+- **Swarm** (`npm run swarm`, `backend/scripts/swarm.py`): fifteen people sign up through the
+  mailed links, join one workspace and run every scenario at once against `backend-swarm`
+  (`config.settings.swarm`: the end-to-end setup with every real limit on, and `NUM_PROXIES=1` so
+  each person's own `X-Forwarded-For` keeps the per-IP throttles apart). Five people chat with
+  replies and reactions while others flood messages, open too many sockets, upload broken,
+  infected, disguised, bomb and oversized files, race for one handle and one email, guess
+  passwords and reset codes, probe a private channel and another workspace, send hostile text,
+  race edits against a delete, and hammer search, an incoming webhook and the contact form. 32
+  checks; the run exits 1 if any fails.
+- **Smoke** (`backend/scripts/smoke.py <site>`): twelve read-only checks of a running site (health,
+  the app and its CSP, robots, sitemap, llms.txt, API headers, anonymous answers, the admin's
+  redirect). CI runs it after the end-to-end tests.
+- **Stress**: the load check above against `backend-swarm`, one Daphne process, 2026-11-29:
+
+| Sockets | Connected | Deliveries | p50 | p95 |
+|---|---|---|---|---|
+| 300 | 300 | 6000 of 6000 | 292 ms | 483 ms |
+| 600 | 600 | 12000 of 12000 | 3206 ms | 5941 ms |
+| 1000 | 988 (12 handshakes failed) | 12682 of 19760 | 9900 ms | 19523 ms |
+
+What the swarm found: under 160 parallel posts the 120-a-minute throttle let 123 through, since
+DRF's counter reads and writes without a lock; a few extra is accepted, not fixed. Delivery to the
+chatters reached p95 2.3 s while the floods ran. Past about 300 sockets one process falls
+behind; production should run several Daphne or Uvicorn processes behind the proxy.
+
 ## Unread counts
 
 Each `channel_member` keeps `last_read_seq`, the newest message the person has read. Unread =

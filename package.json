@@ -5,6 +5,7 @@
     "postinstall": "npm --prefix frontend install",
     "dev": "docker compose up -d --build --wait mysql redis backend worker && npm --prefix frontend run dev",
     "e2e": "docker compose --profile e2e up -d --build --wait --force-recreate backend-e2e && npm --prefix frontend run e2e",
+    "swarm": "docker compose --profile swarm up -d --build --wait --force-recreate backend-swarm && docker compose --profile swarm run --rm swarm",
     "stop": "docker compose stop",
     "logs": "docker compose logs -f backend worker"
   }

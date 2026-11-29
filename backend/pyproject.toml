@@ -65,7 +65,19 @@ addopts = "--strict-markers --cov=apps --cov=config --cov-branch --cov-report=te
 testpaths = ["tests"]
 
 [tool.coverage.run]
-omit = ["config/settings/prod.py", "config/settings/dev.py", "config/wsgi.py"]
+# Settings for other environments, migrations, and the load check, which needs a live server and
+# is run by hand (docs/architecture.md, Load check).
+omit = [
+  "config/settings/prod.py",
+  "config/settings/dev.py",
+  "config/settings/e2e.py",
+  "config/settings/swarm.py",
+  "config/wsgi.py",
+  "*/migrations/*",
+  "apps/chat/management/commands/load_check.py",
+]
 
 [tool.coverage.report]
-fail_under = 90
+fail_under = 100
+# Abstract hooks a subclass must fill in; nothing calls the base.
+exclude_also = ["raise NotImplementedError"]
