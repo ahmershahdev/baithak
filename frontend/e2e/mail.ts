@@ -22,9 +22,7 @@ function messagesTo(address: string): string[] {
     .flatMap((file) =>
       readFileSync(join(MAIL_DIR, file), "utf8").replace(/\r\n/g, "\n").split(SEPARATOR),
     )
-    .filter((message) =>
-      new RegExp(`^To: ${address.replace(/[.+]/g, "\\$&")}$`, "m").test(message),
-    );
+    .filter((message) => message.split("\n").includes(`To: ${address}`));
 }
 
 /** The newest mail to `address` whose subject contains `subject`, waiting for it to arrive. */
