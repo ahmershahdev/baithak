@@ -31,8 +31,8 @@ English.
 
 > [!NOTE]
 > **Pre-release (`v0.6.0`).** Milestones M1 to M6 are done: chat, files, search, notifications,
-> issues and integrations all work. M7 (docs and launch) is under way; end-to-end tests and the
-> deploy to `baithak.ahmershah.dev` come next. See [docs/roadmap.md](docs/roadmap.md) and
+> issues and integrations all work. M7 (docs and launch) is under way: end-to-end tests are in,
+> and the deploy to `baithak.ahmershah.dev` waits until hosting is confirmed. See [docs/roadmap.md](docs/roadmap.md) and
 > [docs/status.md](docs/status.md).
 
 ![A channel with a thread open beside it](docs/screenshots/channel.png)
@@ -138,6 +138,14 @@ cd frontend
 npm run typecheck && npm run lint && npm run format:check
 npm test
 npm run contrast
+```
+
+End-to-end tests, in real browsers against a backend of their own (an empty database on every
+run, so development data is never touched). The first run needs `npx playwright install
+chromium` in `frontend`:
+
+```sh
+npm run e2e
 ```
 
 ### Screenshots

@@ -38,8 +38,12 @@ media/
 staticfiles/
 *.sql.gz
 
-# Uploaded files in development
+# Uploaded files, and the end-to-end tests' mail, in development
 backend/var/
+
+# Playwright results
+frontend/test-results/
+frontend/playwright-report/
 
 # Celery beat keeps its schedule state here in development
 backend/celerybeat-schedule*

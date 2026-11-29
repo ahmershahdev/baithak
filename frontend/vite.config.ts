@@ -1,7 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 // The built app has no inline scripts, so script-src lists sources instead of a per-request
 // nonce: our own files and Google's reCAPTCHA. Inline style attributes stay allowed because
@@ -54,6 +54,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    // Playwright runs those (npm run e2e).
+    exclude: [...configDefaults.exclude, "e2e/**"],
     // userEvent types key by key; with every core busy a long form passed the 5 s default.
     testTimeout: 15_000,
   },
