@@ -74,4 +74,5 @@ in CI, and seed data.
 - [x] Guests limited to direct and group messages
 - [x] Discord-style message formatting, rendered without HTML
 - [x] End-to-end tests with Playwright for the main flows, including two browsers in one channel
-- [ ] Deploy at `baithak.ahmershah.dev`; tag `v1.0.0` (on hold, not confirmed yet)
+- [ ] Deploy at `baithak.ahmershah.dev`; tag `v1.0.0`. **Optional and not confirmed**: the
+      project is complete without it, and it may never happen

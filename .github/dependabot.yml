@@ -24,6 +24,12 @@ updates:
         update-types: [version-update:semver-major, version-update:semver-minor]
       - dependency-name: django-stubs
         update-types: [version-update:semver-major, version-update:semver-minor]
+      # django-stubs 5.2 allows mypy below 1.20, and types-channels from 2026-11-22 needs
+      # django-stubs 6; both lift when Django moves past 5.2.
+      - dependency-name: mypy
+        versions: [">=1.20"]
+      - dependency-name: types-channels
+        versions: [">=4.3.0.20261122"]
 
   - package-ecosystem: npm
     directory: /frontend
