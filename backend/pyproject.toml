@@ -8,7 +8,7 @@ dependencies = [
   "channels-redis==4.3.0",
   "daphne==4.2.3",
   "celery==5.7.0",
-  "redis==8.1.0",
+  "redis==8.2.0",
   "mysqlclient==2.3.2",
   "djangorestframework==3.18.3",
   "drf-spectacular==0.30.0",
