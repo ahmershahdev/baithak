@@ -1,0 +1,80 @@
+# Baithak
+
+Baithak (Urdu for the room where people sit together and talk) is real-time team chat with a
+small issue tracker built in. It is for small teams that keep their conversations in one app and
+their work in another, and lose the link between the two.
+
+- Site: https://baithak.ahmershah.dev
+- Source: https://github.com/ahmershahdev/baithak (MIT license)
+- Made and run by Syed Ahmer Shah, https://ahmershah.dev
+- Support and privacy requests: support@ahmershah.dev
+- Status: pre-release. The interface is in English.
+
+Workspaces, channels, messages, files and issues are private to their members and sit behind
+sign-in. Search engines and other crawlers only see the sign-up, sign-in, privacy and contact
+pages.
+
+## Features
+
+### Workspaces and channels
+
+- Public and private channels with topics, archiving, join and leave.
+- Roles: owner, admin, member, and guest. Guests use direct and group messages only.
+- Invitations by email, single use, valid for 7 days.
+- An audit log of every change to workspaces, members, roles, projects and issues.
+
+### Messages
+
+- Live over WebSockets. Every message is saved before it is sent out, with a number per channel,
+  so a device that reconnects catches up on what it missed.
+- Threads one level deep, with "also send to channel".
+- Direct and group messages, mentions, reactions, edits and deletes.
+- Formatting: bold, italic, underline, strike, spoilers, inline code, code blocks, quotes, lists,
+  headings and links.
+- Typing and online status, and unread counts that match on every device.
+
+### Files and search
+
+- File and image uploads up to 25 MB, checked by content and scanned for viruses (ClamAV) before
+  anyone can open them. Images get a preview with camera and location data removed.
+- Files are encrypted at rest with AES-256-GCM and opened only through links that expire after
+  12 hours.
+- Full-text search over messages, files and issues, limited to what the person can see.
+
+### Issues
+
+- Projects with keys, labels, assignees, priorities and due dates, and a board per project.
+- An issue can be made from any message; its discussion stays in that message's thread.
+
+### Integrations
+
+- GitHub webhooks post pull request and issue events into a channel. Each delivery is checked by
+  its signature before it is read.
+- Incoming webhooks for other tools, 30 calls a minute each, with a delivery log and retries.
+
+### Notifications
+
+- In-app and email notifications for mentions, direct messages and assigned issues.
+- Email digests skip quiet hours, set in each person's time zone.
+
+## Accounts and security
+
+- Passwords are hashed with Argon2id. Wrong passwords and codes lock the account for longer each
+  time: 1 hour, 4 hours, a week, then closed.
+- Two-step sign-in with an authenticator app, and ten recovery codes.
+- Continue with Google, and company sign-in per workspace over OpenID Connect (Okta, Entra ID,
+  Keycloak).
+- Password reset codes and email confirmation links work once and expire after 10 minutes.
+- reCAPTCHA and a hidden form field on sign-up, sign-in, password reset and contact forms;
+  rate limits on
+  sign-in, posting, uploads, search and the contact form.
+- HTTPS only, with HSTS. Anything a person can't see answers as if it does not exist.
+- Signed-in devices are listed in Settings and can be signed out one by one or all at once.
+
+## Privacy
+
+- No analytics, tracking pixels or advertising tools.
+- Data is never sold or rented, and messages are not read to profile anyone.
+- Each person can delete their own account from Settings. Messages in shared workspaces stay,
+  shown as from a deleted account.
+- Full policy: https://baithak.ahmershah.dev/privacy

@@ -1,0 +1,13 @@
+# Workspaces sit behind sign-in; these rules keep crawlers off links that carry one-time tokens.
+User-agent: *
+Allow: /
+Disallow: /w/
+Disallow: /api/
+Disallow: /admin/
+Disallow: /ws/
+Disallow: /invite
+Disallow: /reset-password
+Disallow: /verify-email
+Disallow: /sso
+
+Sitemap: https://baithak.ahmershah.dev/sitemap.xml

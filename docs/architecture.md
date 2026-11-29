@@ -620,13 +620,14 @@ SAML is not supported; providers that only speak SAML can usually bridge to OIDC
 | CSRF enforced on anonymous auth endpoints too | DRF checks CSRF only for signed-in requests; without it a hostile page could sign a visitor into another account |
 | Sign in with email; `username` is the @handle | Email is what people remember; the handle (lowercase, 2 to 30 of `a-z 0-9 . _ -`) is what mentions match |
 | Sign-up and password reset answer the same for known and unknown emails | The API can't be used to find out who has an account; the owner of a taken email gets a mail instead |
-| Email links carry `uid` and a token built from the account's state | Verification and reset links stop working once used, with no token table; they expire after a day |
+| Email links carry `uid` and a token built from the account's state | Verification links stop working once used, with no token table, and expire after 10 minutes, like reset codes |
 | Email through Resend's SMTP relay | Django's own SMTP backend, so no SDK dependency; the API key is the SMTP password, and without one development prints mail to the worker log |
 | Celery email tasks take a user id, not a token | No usable secret passes through the broker |
 | `backend/openapi.yaml` and `frontend/src/api/schema.d.ts` are committed and CI checks both | API changes show up in review, and the web app can't drift from the API |
 | openapi-fetch for API calls | Every request and response is typed from `schema.d.ts`, so an API change breaks the frontend build instead of a page |
 | React Router in declarative mode | Few routes so far and data is loaded through TanStack Query, so the framework and data-loader modes add nothing yet |
 | Email links confirm on a click, not on page load | Mail scanners open links, and the verification link works only once |
+| Only sign-up, sign-in, privacy and contact are indexed; `src/seo.ts` sets title, description, canonical and robots per path, everything else `noindex` | Workspaces are private; one static `index.html` serves every path, so it carries site-wide Open Graph and JSON-LD and no canonical. No server rendering until there is a public landing page worth it |
 | Role rules in `apps/core/roles.py`, compared by rank | Owner > admin > member > guest; nobody acts on or grants a rank above their own; the last owner can't step down or leave. Plain functions, so every rule is one table of test cases |
 | Membership changes lock the workspace row | Two owners demoting each other at once can't leave a workspace without an owner |
 | Default Redis channel layer kept after the load check | Both layers deliver everything once join announcements are batched, and pub/sub showed no steady gain on the development machine; measure again on the production setup |

@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-11-24. Update at the end of every work session.
+Last updated: 2026-11-29. Update at the end of every work session.
 
 ## Where we are
 
@@ -92,6 +92,13 @@ progress, with its last two items on hold.
   password form of its own: it sends people to the app's sign-in and lets in only staff whose
   session passed a two-step code. Deploy items listed there: `frame-ancestors` from the proxy,
   `NUM_PROXIES`, private networks for MySQL, Redis and ClamAV, error alerts, image digests.
+- **Checklist and search pass**: the security items asked for before the tests checked one by
+  one (security-review.md, Checklist). Email confirmation links now expire after 10 minutes,
+  like reset codes. For search: `robots.txt`, `sitemap.xml`, `llms.txt`, `llms-full.txt`, Open
+  Graph and JSON-LD in `index.html`, a 1200x630 preview image, and per-page titles,
+  descriptions, canonicals and `noindex` from `src/seo.ts`. A ChatGPT audit of the repository
+  was read and checked; its stale points (README "no features yet") were already fixed, and the
+  GitHub description now says English only (the `urdu` topic is gone).
 - **Docs refresh**: README with the logo, badges and a table of documents; CONTRIBUTING rewritten
   with a code of conduct section; new `CODE_OF_CONDUCT.md`; SECURITY.md with supported versions,
   response times and scope; stale lines fixed in design, architecture, roadmap and this file.

@@ -160,8 +160,8 @@ CACHES = {
 }
 
 FRONTEND_URL = env("FRONTEND_URL", "http://localhost:5173")
-# One day, for both password reset and email verification links.
-PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
+# Email verification links (apps/accounts/tokens.py); reset codes have their own 10 minutes.
+PASSWORD_RESET_TIMEOUT = 10 * 60
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "Baithak <no-reply@ahmershah.dev>")
 
 # Email goes out through Resend's SMTP relay; the API key is the SMTP password. Without a key

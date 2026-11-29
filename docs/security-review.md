@@ -16,6 +16,7 @@ hold up.
 | 4 | No limit on how many sockets one person opens or how many frames one socket sends | Medium | 20 open sockets and 30 connections a minute per person; 30 frames per 10 s and 4 KB per frame |
 | 5 | One email address could be used from many IPs to fill the support inbox | Low | 3 contact messages a day per address |
 | 6 | Owner-chosen provider addresses (company sign-in) could reach internal services | High, caught before release | Only https to public IPs, pinned against DNS rebinding, TLS 1.2 or newer, no redirects, 1 MB at most |
+| 7 | Email confirmation links worked for a day, while reset codes expire after 10 minutes | Low | Both expire after 10 minutes and work once; a signed-in person can ask for a new link |
 
 ## A01:2025 Broken access control
 
@@ -38,7 +39,10 @@ cookie, `SameSite=Lax`, CSRF on every unsafe request including anonymous ones, `
 The web app's CSP allows only its own files and Google's reCAPTCHA.
 For the deploy: the proxy must send `frame-ancestors 'none'` (a meta tag can't), set
 `NUM_PROXIES` to the real number of proxies, keep `/admin/` off the public internet if
-possible, and keep MySQL, Redis and ClamAV on a private network.
+possible, and keep MySQL, Redis and ClamAV on a private network. It also offers TLS 1.2 and
+1.3 only, and sets caching: `/assets/*` (hashed names) `public, max-age=31536000, immutable`;
+`index.html` `no-cache` with an `ETag`, so every visit revalidates and gets the new build at
+once; `robots.txt`, `sitemap.xml` and the `llms` files an hour. The API stays `no-store`.
 
 ## A03:2025 Software supply chain failures
 
@@ -126,6 +130,28 @@ Every place two requests could interleave was checked:
 | Read markers | Conditional update that only moves forward |
 | Open sockets per person | Added, then counted |
 | GitHub replays | Atomic `cache.add` |
+
+## Checklist asked for before the tests
+
+Checked 2026-11-29, item by item.
+
+| Item | State |
+|---|---|
+| Argon2id | Every password (Django's Argon2 hasher is the id variant). PBKDF2 only verifies old hashes and rehashes them |
+| bcrypt | Not added on purpose: a second hash adds no strength over Argon2id and bcrypt cuts passwords at 72 bytes |
+| Rate limiting | DRF throttles per scope (sign-in, posting, uploads, search, contact, webhooks), socket limits, lockout ladder |
+| Hashing of secrets | Reset, recovery and sign-up codes HMAC-SHA256; invitation tokens and webhook URLs SHA-256 |
+| TLS 1.2+ in transit | HTTPS ends at the proxy (deploy: TLS 1.2 and 1.3 only); outgoing SMTP and OpenID Connect calls refuse anything below TLS 1.2 (Python's default, checked in the image) |
+| AES-256 at rest | Files, previews and secrets AES-256-GCM. The algorithm is FIPS-approved; FIPS 140 validation is a property of the OpenSSL build, not claimed here |
+| No hard-coded keys | Secrets come from the environment only; production has no defaults; `.env` is ignored by git |
+| CSP and nonces | No inline scripts, so `script-src` lists sources and needs no nonce; a nonce needs a server rendering each page, and a list of sources with no `unsafe-inline` is as strict. JSON-LD is data, not script, so CSP does not apply to it |
+| CSRF | On every unsafe request, signed in or not |
+| Honeypot, reCAPTCHA v3 with v2 fallback | Sign-up, sign-in, password reset and contact |
+| Email codes | 6 digits from `secrets`, one live code per person, three tries, single use, 10 minutes; confirmation links single use, 10 minutes (finding 7) |
+| Digital signatures | ID tokens checked against the provider's keys; GitHub deliveries, download links and email links are HMAC-signed |
+| Virus protection | Full-file checks and ClamAV before any download, failing closed |
+| Prepared statements (PDO in PHP) | The Django ORM binds every value; no string-built SQL |
+| Races | See the table above |
 
 ## Not in scope here
 

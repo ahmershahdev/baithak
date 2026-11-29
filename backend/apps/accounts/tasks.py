@@ -35,7 +35,8 @@ def send_verification_email(user_id: int) -> None:
         user,
         "Confirm your email for Baithak",
         f"Open this link to confirm your email and sign in:\n\n{link}\n\n"
-        "If you did not sign up for Baithak, you can ignore this email.",
+        f"It works once and expires in {settings.PASSWORD_RESET_TIMEOUT // 60} minutes; sign in "
+        "to ask for a new one.\n\nIf you did not sign up for Baithak, you can ignore this email.",
     )
 
 

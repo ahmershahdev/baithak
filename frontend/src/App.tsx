@@ -33,6 +33,7 @@ import { Overview } from "./pages/workspace/Overview";
 import { Settings } from "./pages/workspace/Settings";
 import { WorkspaceShell } from "./pages/workspace/Shell";
 import { safePath } from "./next";
+import { usePageMeta } from "./seo";
 
 function Loading() {
   return (
@@ -83,6 +84,7 @@ function HomeRoute({ me }: { me: User }) {
 }
 
 export function App() {
+  usePageMeta();
   return (
     <Routes>
       <Route path="/" element={<SignedIn>{(me) => <HomeRoute me={me} />}</SignedIn>} />
