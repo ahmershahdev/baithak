@@ -15,7 +15,7 @@ dependencies = [
   "django-stubs-ext==6.1.2",
   "argon2-cffi==25.1.0",
   "pillow==13.0.0",
-  "cryptography==50.0.2",
+  "cryptography==51.0.0",
   "joserfc==1.8.0",
 ]
 
